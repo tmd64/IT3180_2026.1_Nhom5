@@ -174,7 +174,7 @@ Chính sách [lãi chậm nộp](docs/user-guide/USER_GUIDE.md#thẻ-nhà-thầu
 
 BlueMoon mặc định chạy với `BLUEMOON_PROFILE=demo`. Ứng dụng tạo mã QR ngay trên máy, điền số tiền còn nợ và nội dung `BM` kèm mã khoản thu. Người nhận mẫu là **Ban Quản lý Chung cư BlueMoon**, BIN `000000`, số tài khoản `0000000001`.
 
-Để thử gửi thông báo kỳ thu, mở **Thu phí** rồi chọn **Thông báo thu phí** (Kế toán) hoặc **Thông báo & cảnh báo** (Ban quản trị). Chọn **Mô phỏng email**. Cư dân nhận thông báo trong ứng dụng. **Lịch sử email** lưu địa chỉ người nhận và trạng thái **Gửi giả lập**. Thao tác này độc lập với SMTP.
+Để gửi thông báo kỳ thu, mở **Thu phí** rồi chọn **Thông báo thu phí** (Kế toán) hoặc **Thông báo & cảnh báo** (Ban quản trị). Chọn kỳ thu và các căn hộ cần nhận, bấm **Gửi trong ứng dụng** rồi xác nhận. Mở **Lịch sử gửi** để kiểm tra nội dung đã gửi.
 
 ### Báo cáo thu chi trên điện thoại
 
@@ -189,7 +189,7 @@ Các mã dưới đây đối chiếu với bộ tài liệu W02. Bảng phân b
 | ID tài liệu | Yêu cầu | Hiện trạng |
 |---|---|---|
 | RAW-014, NFR-013 | Thông báo đẩy trên điện thoại | Khi trang đang hiển thị, web kiểm tra cảnh báo khẩn cấp và xác nhận thanh toán mỗi 5 giây. Khi đóng trình duyệt, điện thoại không nhận được thông báo đẩy từ BlueMoon. |
-| RAW-004, VS-03 | Gửi thông báo qua email hoặc Zalo | Cư dân nhận thông báo trong ứng dụng. Giao diện mô phỏng việc gửi email và lưu lịch sử. Bộ xử lý SMTP chạy riêng. BlueMoon chưa tích hợp Zalo. |
+| RAW-004, VS-03 | Gửi thông báo qua email hoặc Zalo | Cư dân nhận thông báo trong ứng dụng. Bộ xử lý SMTP chạy riêng. Mục **Lịch sử email** hiển thị trạng thái xử lý thư. BlueMoon chưa tích hợp Zalo. |
 | RAW-005, VS-04 | Tự động nhận diện chuyển khoản | BlueMoon tạo VietQR và tự động gạch nợ khi giao dịch trong sao kê nhập vào khớp đủ điều kiện. Hệ thống chưa nhận giao dịch trực tiếp qua API ngân hàng. |
 | RAW-030, PB-017 | Đối chiếu tiền thực tế tại ngân hàng | Mục **Kiểm tra chênh lệch** so sánh tiền vào trong sao kê CSV với phiếu thu và khoản đóng góp qua chuyển khoản đã ghi nhận. Kết quả này không xác nhận số dư thực tế của tài khoản ngân hàng. |
 | RAW-020, PB-007, NFR-011 | Xuất Excel nhân khẩu theo mẫu nhà nước | Bản demo dùng mẫu nội bộ. BlueMoon hỗ trợ nạp mẫu Excel tùy chỉnh. Việc nghiệm thu cần mẫu chính thức của cơ quan tiếp nhận. |

@@ -30,7 +30,7 @@ class MySqlWebFinanceTest {
     private static final String PASSWORD = "FinanceQaExample123";
 
     @Test
-    void scopedPagesAuditedPostingsAndSimulatedNotices() throws Exception {
+    void scopedPagesAuditedPostingsAndInAppNotices() throws Exception {
         String url = System.getenv("BLUEMOON_IT_WEBFINANCE_DB_URL");
         assumeTrue(url != null && url.endsWith("/webfinance_qa"));
         var db = new Database(url, System.getenv("BLUEMOON_IT_DB_USER"), System.getenv("BLUEMOON_IT_DB_PASSWORD"));
@@ -94,9 +94,13 @@ class MySqlWebFinanceTest {
             assertEquals(1, repo.listPayments("").size());
             var notices = new ResidentNoticeRepository(db);
             staff.save("/notices/send", Map.of("period", period, "kind", "FEE_NOTICE", "apartment_1", "on", "email", "on"));
-            var email = notices.emailHistory().getFirst();
-            assertEquals(ResidentNotice.EmailStatus.SIMULATED, email.status());
-            assertTrue(email.body().contains("Còn phải nộp lúc gửi 40 VND"));
+            assertTrue(notices.emailHistory().isEmpty(), "An old form with email=on must only send in-app notices");
+            assertTrue(resident.get("/notices").contains("Còn phải nộp lúc gửi 40 VND"));
+            notices.queueFeeEmails(Long.parseLong(period), java.util.Set.of(1L), java.time.LocalDate.now(), 1, true);
+            assertFalse(admin.get("/notices?tab=email").contains("resident@example.test"));
+            notices.queueFeeEmails(Long.parseLong(period), java.util.Set.of(1L), java.time.LocalDate.now(), 1, false);
+            var email = notices.emailHistory().stream().filter(row -> row.status() == ResidentNotice.EmailStatus.QUEUED)
+                    .findFirst().orElseThrow();
             verifyNoticeTabs(staff, admin, resident, period);
             String report = staff.get("/reports?month=2025-01");
             assertTrue(report.contains("<progress") && report.contains("2,31%"));
@@ -230,10 +234,12 @@ class MySqlWebFinanceTest {
 
     private void verifyNoticeTabs(Browser staff, Browser admin, Browser resident, String period) throws Exception {
         String composer = staff.get("/notices");
-        assertTrue(composer.contains("/notices?tab=email") && composer.contains("name=\"email\""));
+        assertTrue(composer.contains("/notices?tab=email") && composer.contains("action=\"/notices/send\""));
+        assertFalse(composer.contains("name=\"email\"") || composer.contains("Mô phỏng"));
         assertFalse(staff.get("/notices?period=" + period + "&kind=DEBT_REMINDER").contains("name=\"email\""));
         String emails = admin.get("/notices?tab=email");
-        assertTrue(emails.contains("resident@example.test") && emails.contains("Gửi giả lập"));
+        assertTrue(emails.contains("resident@example.test") && emails.contains("Đang chờ gửi"));
+        assertFalse(emails.contains("giả lập") || emails.contains("mô phỏng"));
         assertTrue(emails.contains("Còn phải nộp lúc gửi 40 VND") && emails.contains("Fee &lt;qa&gt;"));
         assertFalse(emails.contains("action=\"/notices/send\""));
         String sent = staff.get("/notices?tab=history");

@@ -28,7 +28,7 @@ Với UI-27, bài kiểm thử xác minh số điện thoại của tài khoản
 | F-02, F-04, F-14. Căn hộ, tài khoản và phạm vi theo hộ | `MySqlBillingFlowTest`, `MySqlAccountLifecycleTest`, `MySqlHouseholdTest`, `DesktopAcceptanceTest` | Đối chiếu quyền xem phiếu thu chung trong hộ và quy trình bàn giao với ban quản trị |
 | F-03. Danh sách nhân khẩu | `ResidentRosterExporterTest`, `ResidentRosterInlineTemplateTest`, `MySqlRecordPagesTest` | Đối chiếu bản xuất với mẫu XLSX được đơn vị tiếp nhận duyệt |
 | F-06, F-07. Mã giao dịch và đối soát | `BankStatementTest`, `MySqlTransferSubmissionTest`, `MySqlWebFinanceTest`, `MySqlPaymentCorrectionTest`, `MySqlBankVarianceTest`, `MySqlBillingFlowTest` | [Đối chiếu phiếu và số dư trước và sau khi nhập CSV](#kiểm-tra-đối-soát-ngân-hàng) |
-| F-08, F-13. Thông báo, email và cảnh báo khẩn | `MySqlResidentNoticeTest`, `ResidentNoticeServiceTest` | Chỉ dùng email mô phỏng khi demo. Chạy UI-28 bằng dữ liệu thử |
+| F-08, F-13. Thông báo, email và cảnh báo khẩn | `MySqlResidentNoticeTest`, `ResidentNoticeServiceTest` | Chạy UI-28 trên desktop và web. Kiểm tra gửi trong ứng dụng không tạo email |
 | F-09. Xuất và ký báo cáo | `MonthlyReportExportTest` | Chưa kiểm tra chứng thư được đơn vị phê duyệt |
 | F-11. Phân trang và giới hạn xuất | `MySqlPagingTest`, `ResidentDirectoryTest` | Tải đồng thời và độ trễ khi mất kết nối |
 | F-12. Cấu hình kết nối | `DatabaseProfileTest`, `WebOriginTest`, `cloudflare/proxy.test.js` | Kiểm tra domain, chứng chỉ và MySQL TLS trên môi trường đích |

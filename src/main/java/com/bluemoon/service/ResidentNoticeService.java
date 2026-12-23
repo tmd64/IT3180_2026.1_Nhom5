@@ -102,7 +102,9 @@ public final class ResidentNoticeService {
 
     public List<EmailAttempt> emailHistory(AppUser user) throws SQLException {
         AccessRules.requireAnyRole(user, Role.ADMIN, Role.ACCOUNTANT);
-        return repository.emailHistory();
+        return repository.emailHistory().stream()
+                .filter(attempt -> attempt.status() != ResidentNotice.EmailStatus.SIMULATED)
+                .toList();
     }
 
     private static Set<Long> selectedApartments(Set<Long> apartmentIds) {

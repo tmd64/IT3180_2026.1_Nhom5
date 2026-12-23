@@ -82,7 +82,7 @@ Thông tin trong `compose.yaml` chỉ dùng cho local/demo, không dùng với d
 3. Làm theo [hướng dẫn Named Tunnel](NAMED_TUNNEL.md) để tạo hostname, cấp token qua môi trường và chạy `-NamedTunnel`. Trên Cloudflare, đặt dịch vụ là `http://proxy:80`. Docker giữ nguyên volume web và đóng các cổng host khi chuyển chế độ.
 4. Xác nhận connector báo **Healthy**, thử đăng nhập từ mạng khác và kiểm tra lại sau khi khởi động lại Docker. Tên miền giữ nguyên khi IP thay đổi. Dịch vụ cần máy chạy Docker luôn có mạng.
 
-Web độc lập có MySQL riêng. Để cùng xem dữ liệu desktop trên máy cục bộ, dùng [web cục bộ ở cổng 8090](../../README.md#chạy-web-dùng-chung-dữ-liệu-desktop). Không công bố cổng MySQL, Java hoặc giao diện quản trị Docker ra Internet. Các cấu hình sau dành cho demo kín với OTP cố định và email mô phỏng. Chỉ dùng dữ liệu giả và giữ khóa ngoài Git, ảnh chụp và nhật ký.
+Web độc lập có MySQL riêng. Để cùng xem dữ liệu desktop trên máy cục bộ, dùng [web cục bộ ở cổng 8090](../../README.md#chạy-web-dùng-chung-dữ-liệu-desktop). Không công bố cổng MySQL, Java hoặc giao diện quản trị Docker ra Internet. Các cấu hình sau dành cho demo kín với OTP cố định. Chỉ dùng dữ liệu giả và giữ khóa ngoài Git, ảnh chụp và nhật ký.
 
 ### Các cách triển khai khác
 

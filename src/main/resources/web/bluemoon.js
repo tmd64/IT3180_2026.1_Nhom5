@@ -465,8 +465,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
             const who = all.checked ? 'tất cả căn hộ phù hợp' : picked.length + ' căn hộ đã chọn';
-            const mail = send.querySelector('input[name="email"]')?.checked ? ', có mô phỏng email' : '';
-            const summary = `Gửi "${kind.options[kind.selectedIndex].text}" cho kỳ ${period.options[period.selectedIndex].text} đến ${who}${mail}?`;
+            const summary = `Gửi "${kind.options[kind.selectedIndex].text}" trong ứng dụng cho kỳ ${period.options[period.selectedIndex].text} đến ${who}?`;
             if (!confirm(summary)) event.preventDefault();
         });
     }

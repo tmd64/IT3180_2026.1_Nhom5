@@ -99,5 +99,16 @@ public record ResidentNotice(long periodId, String period, String apartmentCode,
                                 BigDecimal amount, LocalDate dueOn, String body) {}
 
     public record EmailAttempt(String apartmentCode, String period, String address, EmailStatus status,
-                               Instant queuedAt, Instant finishedAt, String sender, String body) {}
+                               Instant queuedAt, Instant finishedAt, String sender, String body) {
+        public String statusLabel() {
+            return switch (status) {
+                case QUEUED -> "Đang chờ gửi";
+                case SENDING -> "Đang gửi hoặc chưa rõ kết quả";
+                case ACCEPTED -> "Máy chủ thư đã nhận";
+                case FAILED -> "Gửi thất bại";
+                case UNKNOWN -> "Chưa rõ kết quả gửi";
+                case SIMULATED -> "Không gửi";
+            };
+        }
+    }
 }

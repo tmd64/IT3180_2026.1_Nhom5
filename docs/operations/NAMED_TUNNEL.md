@@ -20,7 +20,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\start-web.ps1
 
 Mở `https://localhost:8443`. Caddy dùng chứng chỉ cục bộ. Đăng nhập lớp ngoài bằng `preview` và mật khẩu trong `.tools/web/access.txt`. Trên cơ sở dữ liệu mới, tự tạo quản trị viên ở `/setup` trước khi kết nối tunnel. Web độc lập khởi tạo dữ liệu trống. Dữ liệu mẫu của desktop nằm ở volume khác.
 
-Chỉ dùng thông tin giả. Cấu hình này dùng OTP demo và email mô phỏng. Giữ kín mật khẩu `preview`. Có thể thêm Cloudflare Access với danh sách người được phép truy cập trước khi chia sẻ. Chưa dùng cấu hình này để xử lý dữ liệu cư dân hoặc thu tiền thật.
+Chỉ dùng thông tin giả. Cấu hình này dùng OTP demo. Giữ kín mật khẩu `preview`. Có thể thêm Cloudflare Access với danh sách người được phép truy cập trước khi chia sẻ. Chưa dùng cấu hình này để xử lý dữ liệu cư dân hoặc thu tiền thật.
 
 ## 2. Thiết lập một lần trên Cloudflare
 

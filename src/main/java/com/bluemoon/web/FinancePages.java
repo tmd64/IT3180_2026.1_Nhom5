@@ -498,17 +498,10 @@ public final class FinancePages {
     }
 
     private String emailHistory(WebApp.View v) throws Exception {
-        return section("Lịch sử email", "<p>Chế độ mô phỏng chỉ ghi lịch sử, không gửi email thật. <a href=\"/notices?tab=email\">Làm mới</a></p>"
+        return section("Lịch sử email", "<p><a href=\"/notices?tab=email\">Làm mới</a></p>"
                 + table("Lịch sử email thông báo kỳ thu", List.of("Căn hộ", "Kỳ thu", "Email nhận", "Trạng thái", "Yêu cầu lúc", "Kết quả lúc", "Người yêu cầu", "Nội dung"),
                 notices.emailHistory(v.user()).stream().map(row -> noticeCells(row.body(), row.apartmentCode(), row.period(), row.address(),
-                        switch (row.status()) {
-                            case QUEUED -> "Đang chờ gửi";
-                            case SENDING -> "Đang gửi hoặc chưa rõ kết quả";
-                            case ACCEPTED -> "Máy chủ thư đã nhận";
-                            case FAILED -> "Gửi thất bại";
-                            case UNKNOWN -> "Chưa rõ kết quả gửi";
-                            case SIMULATED -> "Gửi giả lập · không gửi email thật";
-                        }, timestamp(row.queuedAt()), timestamp(row.finishedAt()), row.sender())).toList()));
+                        row.statusLabel(), timestamp(row.queuedAt()), timestamp(row.finishedAt()), row.sender())).toList()));
     }
 
     private String noticeForm(WebApp.View v) throws Exception {
@@ -536,10 +529,9 @@ public final class FinancePages {
         var headers = List.of("Căn hộ", "Người liên hệ", "Số tiền", "Chọn người nhận");
         return filters + "<p>" + targets.size() + " căn hộ phù hợp với kỳ thu và loại thông báo.</p>"
                 + (last == 1 ? "" : pager(v, "/notices", "page", page - 1, targets.size(), "period", "kind"))
-                + v.form("/notices/send", "Gửi thông báo", hidden("period", period) + hidden("kind", kind)
+                + v.form("/notices/send", "Gửi trong ứng dụng", hidden("period", period) + hidden("kind", kind)
                 + check("all", "Gửi đến tất cả căn hộ phù hợp (mọi trang)", false)
-                + (last == 1 ? table(label, headers, rows) : fixedTable(label, headers, rows))
-                + (kind == Kind.FEE_NOTICE ? check("email", "Mô phỏng gửi kèm email (không gửi thật)", false) : ""));
+                + (last == 1 ? table(label, headers, rows) : fixedTable(label, headers, rows)));
     }
 
     private void sendNotice(WebApp.View v) throws Exception {
@@ -550,15 +542,8 @@ public final class FinancePages {
                 .filter(target -> all || v.checked(recipientKey(target)))
                 .map(Target::apartmentId).collect(Collectors.toSet());
         if (recipients.isEmpty()) throw new IllegalArgumentException("Hãy chọn ít nhất một căn hộ hoặc chọn gửi đến tất cả.");
-        if (v.checked("email")) {
-            if (kind != Kind.FEE_NOTICE) throw new IllegalArgumentException("Chỉ mô phỏng email cho thông báo kỳ thu.");
-            var result = notices.simulateFeeEmails(v.user(), period, recipients);
-            v.message("Thông báo mới: " + result.inApp() + ". Email mô phỏng: " + result.queued()
-                    + ". Căn hộ thiếu địa chỉ email: " + result.missingContact() + ". Không gửi email thật.");
-        } else {
-            int sent = notices.send(v.user(), period, recipients, kind);
-            v.message("Đã gửi " + sent + " thông báo mới trong ứng dụng.");
-        }
+        int sent = notices.send(v.user(), period, recipients, kind);
+        v.message("Đã gửi " + sent + " thông báo mới trong ứng dụng.");
         v.go("/notices?period=" + period + "&kind=" + kind);
     }
 

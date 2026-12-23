@@ -65,7 +65,7 @@ Test case giao diện kiểm tra những gì người dùng thật nhìn thấy 
 
 | Mã | Ưu tiên | Kích thước | Thao tác | Kết quả mong đợi |
 |---|---|---|---|---|
-| UI-28 | 1 | 1280x820 | Gửi thông báo có ít nhất hai khoản, chọn mô phỏng email. Ghi nhận thanh toán sau khi gửi, mở lại thông báo bằng tài khoản cư dân. | Các khoản, tổng và hạn nộp vẫn khớp bản tại lúc gửi. Căn khác không thấy nội dung. Lịch sử email ghi mô phỏng. |
+| UI-28 | 1 | 1280x820 | Chọn **Gửi trong ứng dụng** cho thông báo có ít nhất hai khoản. Ghi nhận thanh toán sau khi gửi, mở lại thông báo bằng tài khoản cư dân. | Các khoản, tổng và hạn nộp vẫn khớp bản tại lúc gửi. Căn khác không thấy nội dung. Biểu mẫu không có tùy chọn email. Lịch sử email giữ nguyên. |
 | UI-29 | 1 | 1080x700 | Kế toán mở menu cạnh Bảng kê, chốt một kỳ có nợ rồi thử thu. Ban quản trị mở lại kỳ. Kiểm tra lịch sử ở cả hai vai trò. | Menu không bị che, từ chối ghi khi đã chốt. Lịch sử có người, lý do và thời điểm. Thu được sau khi mở lại. |
 | UI-30 | 2 | 1366x768 | Thử hai giao diện ở tỉ lệ màn hình 125% và chế độ tương phản cao. Mở danh sách dài, hộp thoại có lỗi nhập và menu tài khoản. | Chữ, viền focus và trạng thái vẫn phân biệt được. Nút có thể tiếp cận bằng bàn phím và cuộn. |
 | UI-31 | 2 | 1080x700, 1280x820 | Dùng Narrator hoặc NVDA để tìm căn theo tầng, xác định nút sửa đúng căn và đọc nội dung bảng sao kê với tài khoản kế toán. | Trình đọc phân biệt bộ lọc, hành động theo căn, tên bảng và tiêu đề cột. Ghi lại phiên bản trình đọc, thứ tự focus và điểm bất thường. |

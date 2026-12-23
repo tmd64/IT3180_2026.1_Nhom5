@@ -126,13 +126,13 @@ Mở **Sổ chi phí** để ghi ngày chi, loại chi phí, nội dung và số
 
 ### Thông báo thu phí và nhắc nợ
 
-Kế toán mở **Thu phí → Thông báo thu phí**. Ban quản trị mở **Thu phí → Thông báo & cảnh báo**. Thông báo kỳ thu ghi số còn phải nộp tại thời điểm gửi sau khi trừ tiền đã thanh toán và số dư kỳ trước đã cấn trừ. Ví dụ, căn có tổng phí 1.424.000 đồng và đã cấn 20.000 đồng nhận thông báo 1.404.000 đồng. Hộ đã thanh toán đủ không nằm trong danh sách gửi. Lịch sử giữ nguyên nội dung đã gửi. Mô phỏng email không gửi thư ra ngoài.
+Kế toán mở **Thu phí → Thông báo thu phí**. Ban quản trị mở **Thu phí → Thông báo & cảnh báo**. Thông báo kỳ thu ghi số còn phải nộp tại thời điểm gửi sau khi trừ tiền đã thanh toán và số dư kỳ trước đã cấn trừ. Ví dụ, căn có tổng phí 1.424.000 đồng và đã cấn 20.000 đồng nhận thông báo 1.404.000 đồng. Hộ đã thanh toán đủ không nằm trong danh sách gửi. Lịch sử giữ nguyên nội dung đã gửi.
 
 Chỉ Ban quản trị có thể vào **Cảnh báo khẩn cấp** để gửi đến tất cả tài khoản cư dân đang hoạt động. Cư dân đang mở app sẽ thấy cảnh báo và có thể xác nhận đã đọc. Đây là cảnh báo trong ứng dụng, không phải SMS hay thông báo đẩy khi tắt app.
 
-1. Trong **Gửi thông báo**, chọn kỳ và loại thông báo. Trên web, đổi kỳ hoặc loại thông báo sẽ tự tải lại danh sách. Bấm **Tải danh sách**, chọn các căn cần nhận rồi xác nhận gửi. Gửi khi chưa chọn căn nào sẽ được nhắc; trước khi gửi BlueMoon hỏi lại loại thông báo, kỳ và số căn. Với **Thông báo kỳ thu**, chọn **Mô phỏng email** để ghi thêm kết quả mô phỏng theo địa chỉ email của tài khoản cư dân đang hoạt động. Kết quả hiển thị số căn thiếu địa chỉ nhận.
+1. Trong **Gửi thông báo**, chọn kỳ và loại thông báo. Trên máy tính, bấm **Tải danh sách**. Trên web, danh sách tự cập nhật khi đổi kỳ hoặc loại thông báo. Chọn các căn cần nhận rồi bấm **Gửi trong ứng dụng**. Kiểm tra loại thông báo, kỳ và số căn trước khi xác nhận.
 2. Mở **Lịch sử gửi** để kiểm tra căn hộ, kỳ, số tiền và thời điểm gửi trong ứng dụng. Mỗi căn nhận một thông báo phát hành cho mỗi kỳ và tối đa một nhắc nợ mỗi ngày cho kỳ đó.
-3. Mở **Lịch sử email** và bấm **Làm mới** để xem địa chỉ nhận, thời điểm và kết quả. Trạng thái **Gửi giả lập** cho biết ứng dụng đã ghi lịch sử mà không gửi thư.
+3. Mở **Lịch sử email** và bấm **Làm mới** để xem địa chỉ nhận, thời điểm và trạng thái xử lý thư. Nút **Gửi trong ứng dụng** chỉ gửi vào hộp thông báo của cư dân.
 4. Trong **Lịch nhắc nợ**, bật nhắc định kỳ, chọn khoảng cách từ 1 đến 30 ngày rồi bấm **Lưu lịch nhắc**. BlueMoon kiểm tra lịch khi ứng dụng JavaFX hoặc máy chủ web đang chạy. Nếu cả hai đều tắt, hệ thống không gửi nhắc nợ trong thời gian đó.
 
 ## Cư dân

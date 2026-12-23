@@ -552,6 +552,12 @@ class DesktopAcceptanceTest {
                                     assertEquals(role == Role.ADMIN, root().lookupAll(".button").stream()
                                             .anyMatch(n -> n instanceof Button b && "Ghi nhận biến động".equals(b.getText())));
                                 }
+                                if (role != Role.RESIDENT && button.getText().startsWith("Thông báo")) {
+                                    assertTrue(root().lookupAll(".button").stream().anyMatch(n -> n instanceof Button b
+                                            && "Gửi trong ứng dụng".equals(b.getText())), name);
+                                    assertFalse(root().lookupAll(".check-box").stream().anyMatch(n -> n instanceof Labeled l
+                                            && "Mô phỏng email".equals(l.getText())), name);
+                                }
                                 if (button.getText().equals("Căn hộ")) {
                                     var edit = root().lookupAll(".button").stream().filter(n -> n instanceof Button b
                                             && "Sửa".equals(b.getText())).findFirst();
