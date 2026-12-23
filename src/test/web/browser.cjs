@@ -542,7 +542,8 @@ async function check(browser, channel, i) {
             await page.locator('form[action="/transfers"] button').click();
             const qr = page.getByRole('img', { name: /^VietQR chuyển khoản BM\d+$/ });
             await qr.waitFor();
-            assert.equal(await page.locator('#transfer-demo').count(), 0);
+            assert.equal(await page.locator('#transfer-demo, input[name=reference], input[name=payerName], input[name=transferredOn]').count(), 0);
+            assert.equal(await page.locator('#transfer-status').innerText(), 'Hệ thống sẽ tự cập nhật khi thanh toán thành công.');
             assert.match(await page.locator('p', { hasText: 'Nội dung chuyển khoản:' }).last().innerText(), /Chuyển khoản: Ngân hàng/);
             await page.screenshot({ path: path.join(output, `${channel}-transfer.png`) });
             assert.equal(await qr.evaluate(async img => { await img.decode(); return img.naturalWidth; }), 240);

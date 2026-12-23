@@ -146,8 +146,8 @@ Chỉ Ban quản trị có thể vào **Cảnh báo khẩn cấp** để gửi �
 - Trên web BlueMoon, mở **Sao kê phí hằng năm**, nhập **Năm sao kê** và bấm **Xem sao kê**. Nếu có giao dịch, chọn **Tải sao kê PDF**. Máy chủ ký tệp khi đã cấu hình chứng thư. Nếu chưa có chứng thư, tên tệp có đuôi `-chua-ky.pdf`.
 - Sau khi hệ thống ghi nhận phiếu thu, hộp thoại **Đã nhận tiền** hiển thị số tiền, khoản thu, kỳ và mã phiếu. Chọn **Tải biên lai PDF** để lưu tệp hoặc **Đã xem** để đóng. Desktop và trang web đang hiển thị kiểm tra thông báo mỗi 5 giây. Khi mở lại ứng dụng, mỗi tài khoản nhận các thông báo còn chờ của mình.
 - Bấm biểu tượng chuông để mở **Thông báo thu phí** và xem lại thông báo kỳ thu, nhắc nợ và xác nhận thanh toán. Dùng mã `PT-…` để tìm và xuất lại biên lai trong **Lịch sử nộp tiền**.
-- Mở **Phí & công nợ → Thanh toán**. Ở dòng còn nợ, mở **Thao tác → Chuyển khoản**. Bấm **Xem mã QR demo** để xem số tiền và mã đối chiếu. Khi thấy **DEMO: Không chuyển tiền thật**, chỉ dùng dữ liệu giả để thử gửi đối chiếu. Với tài khoản nhận đã cấu hình, nút **Xem mã QR** mở mã của khoản đang xem. Kiểm tra người nhận, số tài khoản và số tiền trước khi chuyển.
-- Sau khi chuyển tiền, nhập tên người chuyển, ngày, số tiền và mã giao dịch do ngân hàng cấp rồi bấm **Gửi đối chiếu**. Mở **Phí & công nợ → Chuyển khoản** để theo dõi kết quả. Công nợ giảm sau khi kế toán xác nhận. Nếu giao dịch bị từ chối, xem lý do trước khi gửi lại.
+- Mở **Phí & công nợ → Thanh toán**. Ở dòng còn nợ, chọn **Thao tác → Chuyển khoản**. QR đã có số tiền còn nợ và nội dung chuyển khoản. Cư dân không cần nhập mã tham chiếu.
+- Khi mở bằng `start.cmd`, hệ thống tự ghi nhận thanh toán khoảng 10 giây sau khi mở QR. Không chuyển tiền thật. Với tài khoản ngân hàng đã cấu hình để vận hành, kiểm tra người nhận và số tiền rồi chọn **Tôi đã chuyển khoản** sau khi ngân hàng báo thành công. Công nợ cập nhật khi giao dịch được đối soát. Mở **Lịch sử nộp tiền** để xem phiếu thu.
 - Mở **Yêu cầu của tôi** để gửi nội dung cần hỗ trợ và theo dõi trạng thái. Từ **Tổng quan**, bấm **Gửi yêu cầu mới** để mở biểu mẫu ngay.
 
 ## Tài khoản hộ và cộng đồng

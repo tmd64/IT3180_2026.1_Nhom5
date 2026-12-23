@@ -345,7 +345,31 @@ function setupRosterSelection() {
     sync();
 }
 
+async function watchTransferQr() {
+    const form = document.querySelector('form[action="/transfers/settle"]');
+    const qr = document.getElementById('transfer-qr');
+    if (!form || !qr) return;
+    const status = document.getElementById('transfer-status');
+    try {
+        await qr.decode();
+        const response = await fetch(form.action, {
+            method: 'POST', redirect: 'manual', keepalive: true,
+            body: new URLSearchParams(new FormData(form))
+        });
+        if (response.status === 204) {
+            location.replace('/transfers');
+            return;
+        }
+        if (response.status === 422) {
+            status.textContent = await response.text();
+            return;
+        }
+    } catch { /* A disconnected client may still have a recorded payment. */ }
+    status.textContent = 'Không cập nhật được giao dịch. Vui lòng kiểm tra lịch sử nộp tiền.';
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+    watchTransferQr();
     setupRosterSelection();
     document.addEventListener('click', event => {
         const field = event.target;

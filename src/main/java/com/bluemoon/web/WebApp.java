@@ -100,6 +100,16 @@ public final class WebApp implements AutoCloseable {
         server = HttpServer.create(new InetSocketAddress(bind, port), 32);
         server.setExecutor(requests);
         server.createContext("/", this::handle);
+        if (database.demoTransfers()) {
+            // Waiting for a QR payment must not occupy one of the eight HTTP workers.
+            server.createContext("/transfers/settle", exchange -> Thread.startVirtualThread(() -> {
+                try {
+                    handle(exchange);
+                } catch (IOException disconnected) {
+                    LOG.log(System.Logger.Level.DEBUG, "Đã đóng trang chuyển khoản.");
+                }
+            }));
+        }
     }
 
     public int start() {
@@ -200,7 +210,8 @@ public final class WebApp implements AutoCloseable {
                     boolean csv = path.equals("/bank/import") && "text/csv".equalsIgnoreCase(request.getFirst("Content-Type"));
                     var fields = csv ? Map.of("csrf", request.getFirst("X-CSRF-Token") == null ? "" : request.getFirst("X-CSRF-Token"))
                             : parseBody(exchange);
-                    boolean minimal = csv || ((path.equals("/notices/acknowledge") || path.equals("/notices/payment-read"))
+                    boolean minimal = csv || path.equals("/transfers/settle")
+                            || ((path.equals("/notices/acknowledge") || path.equals("/notices/payment-read"))
                     && "return=minimal".equals(request.getFirst("Prefer")));
                     execute(exchange, route, new View(exchange, session, fields), minimal);
                 } else {
@@ -476,7 +487,7 @@ public final class WebApp implements AutoCloseable {
 
         String form(String action, String button, String fields) {
             return "<form method=\"post\" action=\"" + text(action) + "\">" + hidden("csrf", session.csrf)
-                    + fields + "<button type=\"submit\">" + text(button) + "</button></form>";
+                    + fields + (button == null ? "" : "<button type=\"submit\">" + text(button) + "</button>") + "</form>";
         }
     }
 }

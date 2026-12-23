@@ -37,6 +37,71 @@ public final class TransferRepository {
         this.database = database;
     }
 
+    public boolean automaticQr() {
+        return database.demoTransfers();
+    }
+
+    public long settleQr(long residentId, long chargeId, BigDecimal expectedBalance, LocalDate today) throws SQLException {
+        if (!automaticQr()) throw new SecurityException("Giao dịch cần được đối soát.");
+        return AppRepository.inPaymentTransaction(database, connection -> {
+            String payer;
+            long reviewer;
+            try (var query = connection.prepareStatement("""
+                    SELECT u.display_name, a.id
+                    FROM charges c JOIN app_users u ON u.apartment_id = c.apartment_id
+                    JOIN app_users a ON a.role = 'ACCOUNTANT' AND a.active
+                    WHERE @@hostname = 'bluemoon-demo-mysql' AND DATABASE() = 'bluemoon'
+                      AND c.id = ? AND u.id = ? AND u.active AND u.role = 'RESIDENT'
+                    ORDER BY a.id LIMIT 1 FOR SHARE OF u, a
+                    """)) {
+                query.setLong(1, chargeId);
+                query.setLong(2, residentId);
+                try (var row = query.executeQuery()) {
+                    if (!row.next()) throw new SecurityException("Không thể tự xác nhận khoản thu này.");
+                    payer = row.getString(1);
+                    reviewer = row.getLong(2);
+                }
+            }
+            // Reuse an existing statement instead of recording the same transfer twice.
+            try (var query = connection.prepareStatement("""
+                    SELECT id, amount FROM transfer_submissions WHERE charge_id = ? AND status = 'PENDING'
+                    """)) {
+                query.setLong(1, chargeId);
+                try (var row = query.executeQuery()) {
+                    if (row.next()) {
+                        long id = row.getLong(1);
+                        if (row.getBigDecimal(2).compareTo(expectedBalance) != 0 || row.next()) {
+                            throw new IllegalStateException("Khoản thu đang chờ kế toán đối soát.");
+                        }
+                        var match = BankTransactionRepository.suggestions(connection).report(id);
+                        if (match == null) throw new IllegalStateException("Khoản thu đang chờ kế toán đối soát.");
+                        return confirm(connection, reviewer, id, match.transactionId(), expectedBalance);
+                    }
+                }
+            }
+            String reference = "QR-" + java.util.UUID.randomUUID();
+            AppRepository.lockReference(connection, reference);
+            long payment = AppRepository.postPayment(connection, chargeId, expectedBalance, payer, today,
+                    PaymentMethod.BANK_TRANSFER, reference, "Xác nhận tự động qua QR", reviewer, expectedBalance).id();
+            try (var insert = connection.prepareStatement("""
+                    INSERT INTO transfer_submissions(charge_id, submitted_by, payer_name, transferred_on, amount,
+                        reference, status, reviewed_at, reviewed_by, payment_id)
+                    VALUES (?, ?, ?, ?, ?, ?, 'CONFIRMED', CURRENT_TIMESTAMP, ?, ?)
+                    """)) {
+                insert.setLong(1, chargeId);
+                insert.setLong(2, residentId);
+                insert.setString(3, payer);
+                insert.setObject(4, today);
+                insert.setBigDecimal(5, expectedBalance);
+                insert.setString(6, reference);
+                insert.setLong(7, reviewer);
+                insert.setLong(8, payment);
+                insert.executeUpdate();
+            }
+            return payment;
+        });
+    }
+
     public List<TransferSubmission> list(AppUser user) throws SQLException {
         var rows = new ArrayList<TransferSubmission>();
         try (var connection = database.openConnection(); var query = connection.prepareStatement(VIEW)) {

@@ -7,6 +7,16 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class DatabaseProfileTest {
     @Test
+    void automaticTransfersAreRestrictedToTheLocalHouseholdDatabase() {
+        String url = "jdbc:mysql://127.0.0.1:3308/bluemoon";
+        assertTrue(new Database(Map.of("BLUEMOON_PROFILE", "demo", "BLUEMOON_DB_URL", url)).demoTransfers());
+        assertFalse(new Database(Map.of()).demoTransfers());
+        assertFalse(new Database(Map.of("BLUEMOON_DB_URL", "jdbc:mysql://localhost:3308/other")).demoTransfers());
+        assertFalse(new Database(Map.of("BLUEMOON_PROFILE", "production", "BLUEMOON_DB_URL", url,
+                "BLUEMOON_DB_USER", "app", "BLUEMOON_DB_PASSWORD", java.util.UUID.randomUUID().toString())).demoTransfers());
+    }
+
+    @Test
     void productionRejectsDemoSettingsBeforeConnecting() {
         var env = new HashMap<String, String>();
         assertDoesNotThrow(() -> new Database(env));

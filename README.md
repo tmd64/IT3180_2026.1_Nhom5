@@ -173,6 +173,8 @@ Chính sách [lãi chậm nộp](docs/user-guide/USER_GUIDE.md#thẻ-nhà-thầu
 
 > **Chỉ dùng VietQR mẫu để minh họa. Không chuyển tiền thật.**
 
+Khi chạy `start.cmd` với bộ dữ liệu theo hộ ở cổng `3308`, mở QR sẽ tự ghi nhận toàn bộ dư nợ của khoản đã chọn sau khoảng 10 giây. Không cần nhập mã tham chiếu. Đóng QR hoặc chuyển trang sau khi yêu cầu đã gửi vẫn giữ lần thanh toán đó. Chế độ `production` chỉ ghi nhận tiền sau khi đối soát.
+
 BlueMoon mặc định chạy với `BLUEMOON_PROFILE=demo`. Ứng dụng tạo mã QR ngay trên máy, điền số tiền còn nợ và nội dung `BM` kèm mã khoản thu. Người nhận mẫu là **Ban Quản lý Chung cư BlueMoon**, BIN `000000`, số tài khoản `0000000001`.
 
 Để gửi thông báo kỳ thu, mở **Thu phí** rồi chọn **Thông báo thu phí** (Kế toán) hoặc **Thông báo & cảnh báo** (Ban quản trị). Chọn kỳ thu và các căn hộ cần nhận, bấm **Gửi trong ứng dụng** rồi xác nhận. Mở **Lịch sử gửi** để kiểm tra nội dung đã gửi.

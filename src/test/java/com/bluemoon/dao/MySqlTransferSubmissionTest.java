@@ -77,6 +77,7 @@ class MySqlTransferSubmissionTest {
                 var outsider = app.findLoginCredential(neighbor).user();
                 var amount = new BigDecimal("100000");
                 long chargeId = charge;
+                assertThrows(SecurityException.class, () -> transfers.awaitQr(resident, chargeId, amount));
                 assertThrows(SecurityException.class, () -> transfers.submit(outsider, chargeId, amount, "QA", LocalDate.now(), reference));
                 assertThrows(SecurityException.class, () -> transfers.submit(admin, chargeId, amount, "QA", LocalDate.now(), reference));
                 transfers.submit(resident, charge, amount, "QA", LocalDate.now(), reference);

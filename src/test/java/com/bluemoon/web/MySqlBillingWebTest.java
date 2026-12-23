@@ -374,7 +374,11 @@ class MySqlBillingWebTest {
     void qrEncodesOnlySelectedOpenBalanceAndItsManualTransferReference() throws Exception {
         String html = resident.page("/transfers?chargeId=" + first);
         assertTrue(html.contains("Nội dung chuyển khoản: BM" + first));
-        assertTrue(html.contains("name=\"amount\" type=\"text\" value=\"90\""));
+        assertTrue(html.contains("name=\"expectedBalance\" value=\"90\""));
+        assertTrue(html.contains("Hệ thống sẽ tự cập nhật khi thanh toán thành công."));
+        assertFalse(html.contains("name=\"reference\"") || html.contains("name=\"transferredOn\"")
+                || html.contains("name=\"payerName\"") || html.contains("name=\"amount\""));
+        assertFalse(html.contains("/transfers/settle"));
         assertTrue(html.contains("Chuyển khoản: Ngân hàng TMCP Kỹ thương Việt Nam (Techcombank), "));
         assertTrue(html.contains("0000000001, Ban Quản lý Chung cư BlueMoon"));
         assertTrue(html.contains("alt=\"VietQR chuyển khoản BM" + first + "\""));

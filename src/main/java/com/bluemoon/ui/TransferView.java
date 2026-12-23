@@ -1,6 +1,5 @@
 package com.bluemoon.ui;
 
-import static com.bluemoon.model.Domain.VIETNAM;
 import com.google.zxing.WriterException;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.ChargeSummary;
@@ -9,25 +8,19 @@ import com.bluemoon.model.TransferSubmission;
 import com.bluemoon.model.TransferSubmission.Status;
 import com.bluemoon.service.TransferService;
 import javafx.beans.property.SimpleBooleanProperty;
-import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
-import javafx.scene.control.DatePicker;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.image.ImageView;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Window;
 
-import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.List;
 
 final class TransferView extends VBox {
@@ -84,97 +77,60 @@ final class TransferView extends VBox {
         load();
     }
 
-    static void submit(Window owner, TransferService service, AppUser resident, ChargeSummary charge) {
-        Dialog<ButtonType> dialog = new Dialog<>();
+    static void submit(Window owner, TransferService service, AppUser resident, ChargeSummary charge, Runnable refresh) {
+        var dialog = new Dialog<ButtonType>();
         dialog.initOwner(owner);
-        dialog.setTitle("Chuyển khoản");
-        dialog.setHeaderText(charge.feeName() + " · " + charge.period() + " · " + charge.apartmentCode());
-        ButtonType send = new ButtonType("Gửi đối chiếu", ButtonBar.ButtonData.OK_DONE);
-        dialog.getDialogPane().getButtonTypes().setAll(send, ButtonType.CANCEL);
-        var payer = Ui.textField("Tên hiển thị trên giao dịch");
-        payer.setText(resident.displayName());
-        var amount = Ui.textField("Số tiền đã chuyển (VND)");
-        amount.getStyleClass().add("money");
-        amount.setText(charge.balance().toPlainString());
-        var reference = Ui.textField("Mã giao dịch trên sao kê hoặc ứng dụng ngân hàng");
-        DatePicker date = Ui.datePicker(LocalDate.now(VIETNAM));
-        date.getStyleClass().add("bm-input");
-        date.setEditable(false);
-        date.setAccessibleText("Ngày chuyển khoản");
-        var dateLabel = Ui.label("Ngày chuyển", "bm-field-label");
-        dateLabel.setLabelFor(date);
-        Label error = Ui.label("", "inline-error");
-        error.setWrapText(true);
-        Label instructions = new Label("Sau khi chuyển tiền, nhập thông tin thực tế để kế toán đối chiếu. "
-                + "Còn phải nộp " + Ui.money(charge.balance()) + ".");
-        instructions.setWrapText(true);
-        instructions.setMinHeight(Region.USE_PREF_SIZE);
-        Label bank = Ui.label(PaymentQr.bankInformation(), "bm-help");
-        bank.setWrapText(true);
-        bank.setMinHeight(Region.USE_PREF_SIZE);
-        dialog.getDialogPane().setPrefWidth(500);
-        VBox content = new VBox(10, bank,
-                Ui.label("Nội dung chuyển khoản " + PaymentQr.reference(charge.id()), "muted"));
-        PaymentQr.configured().filter(qr -> PaymentQr.supportsAmount(charge.balance())).ifPresent(qr -> {
-            Button showQr = Ui.button("Xem mã QR", false);
-            showQr.setOnAction(event -> showPaymentQr(dialog.getDialogPane().getScene().getWindow(), charge, qr));
-            content.getChildren().add(showQr);
-        });
-        var dateRow = new HBox(12, dateLabel, date);
-        dateRow.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-        content.getChildren().addAll(instructions, field("Tên người chuyển", payer), field("Số tiền đã chuyển (VND)", amount),
-                dateRow, field("Mã giao dịch ngân hàng", reference), error);
-        dialog.getDialogPane().setContent(content);
-        dialog.getDialogPane().lookupButton(send).addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
-            event.consume();
-            String value = amount.getText().strip();
-            if (!value.matches("[0-9]{1,15}")) {
-                error.setText("Nhập số tiền nguyên theo VND.");
+        dialog.setHeaderText(charge.apartmentCode() + " · " + charge.feeName() + " · " + charge.period());
+        var pane = dialog.getDialogPane();
+        pane.setPrefWidth(440);
+        var close = new ButtonType("Đóng", ButtonBar.ButtonData.CANCEL_CLOSE);
+        pane.getButtonTypes().add(close);
+        var content = new VBox(10);
+        content.setAlignment(javafx.geometry.Pos.CENTER);
+        var qr = PaymentQr.configured().filter(value -> PaymentQr.supportsAmount(charge.balance()));
+        dialog.setTitle(qr.isPresent() ? "Mã QR chuyển khoản" : "Chuyển khoản");
+        String reference = PaymentQr.reference(charge.id());
+        if (qr.isPresent()) {
+            try {
+                var image = new ImageView(qr.get().image(charge.id(), charge.balance()));
+                image.setAccessibleText(dialog.getTitle() + " " + reference);
+                content.getChildren().add(image);
+            } catch (WriterException exception) {
+                Ui.error("Không tạo được mã QR", exception);
                 return;
             }
-            var transferred = new BigDecimal(value);
-            var transferredOn = date.getValue();
-            String payerName = payer.getText();
-            String bankReference = reference.getText();
-            error.setText("");
-            Ui.submitInBackground(dialog, send, "Đang gửi đối chiếu…", () -> {
-                service.submit(resident, charge.id(), transferred, payerName, transferredOn, bankReference);
-                return null;
-            }, ignored -> {}, failure -> error.setText(
-                    failure instanceof IllegalArgumentException || failure instanceof IllegalStateException || failure instanceof SecurityException
-                            ? failure.getMessage() : "Không gửi được thông tin chuyển khoản. Vui lòng thử lại."));
-        });
-        if (dialog.showAndWait().filter(send::equals).isPresent()) {
-            Ui.info("Đã gửi đối chiếu", "Xem trạng thái trong mục Chuyển khoản của căn hộ.");
         }
+        var status = AuthLayout.wrapped(TransferService.QR_MESSAGE, "bm-help");
+        content.getChildren().addAll(AuthLayout.wrapped(PaymentQr.bankInformation(), "bm-help"),
+                new Label(Ui.money(charge.balance()) + " · Nội dung " + reference), status);
+        pane.setContent(content);
+        if (qr.isPresent() && service.automaticQr()) {
+            dialog.setOnShown(event -> Ui.runInBackground(() -> service.awaitQr(resident, charge.id(), charge.balance()),
+                    receipt -> {
+                        dialog.close();
+                        refresh.run();
+                    }, failure -> {
+                        status.setText(transferError(failure));
+                        refresh.run();
+                    }));
+        } else {
+            var send = new ButtonType("Tôi đã chuyển khoản", ButtonBar.ButtonData.OK_DONE);
+            pane.getButtonTypes().addFirst(send);
+            pane.lookupButton(send).addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+                event.consume();
+                Ui.submitInBackground(dialog, send, "Đang gửi…", () -> {
+                    service.reportQr(resident, charge.id(), charge.balance());
+                    return null;
+                }, ignored -> Ui.info("Đã gửi đối chiếu", "Xem trạng thái trong mục Chuyển khoản."),
+                        failure -> status.setText(transferError(failure)));
+            });
+        }
+        dialog.showAndWait();
     }
 
-    private static void showPaymentQr(Window owner, ChargeSummary charge, PaymentQr qr) {
-        ImageView image = new ImageView();
-        try {
-            image.setImage(qr.image(charge.id(), charge.balance()));
-        } catch (WriterException exception) {
-            Ui.error("Không tạo được mã QR", exception);
-            return;
-        }
-        String title = "Mã QR chuyển khoản";
-        image.setAccessibleText(title + " " + PaymentQr.reference(charge.id()));
-        Label recipient = new Label(PaymentQr.bankInformation());
-        recipient.setWrapText(true);
-        recipient.setMinHeight(Region.USE_PREF_SIZE);
-        Label transfer = new Label(Ui.money(charge.balance()) + " · Nội dung " + PaymentQr.reference(charge.id()));
-        ButtonType close = new ButtonType("Đóng", ButtonBar.ButtonData.CANCEL_CLOSE);
-        Alert dialog = new Alert(Alert.AlertType.NONE, "", close);
-        dialog.initOwner(owner);
-        dialog.setTitle(title);
-        dialog.setHeaderText(charge.apartmentCode() + " · " + charge.feeName() + " · " + charge.period());
-        Label instructions = new Label("Quét bằng ứng dụng ngân hàng rồi kiểm tra người nhận và số tiền trước khi chuyển.");
-        instructions.setWrapText(true);
-        VBox content = new VBox(10, image, recipient, transfer, instructions);
-        content.setAlignment(javafx.geometry.Pos.CENTER);
-        dialog.getDialogPane().setPrefWidth(420);
-        dialog.getDialogPane().setContent(content);
-        dialog.showAndWait();
+    private static String transferError(Throwable failure) {
+        return failure instanceof IllegalArgumentException || failure instanceof IllegalStateException
+                ? failure.getMessage() : "Không cập nhật được giao dịch. Vui lòng kiểm tra lịch sử nộp tiền.";
     }
 
     private void load() {

@@ -8,6 +8,7 @@ import java.util.Properties;
 
 public final class Database {
     private final String url;
+    private final boolean demoTransfers;
     private final String username;
     private final String password;
 
@@ -18,6 +19,7 @@ public final class Database {
             throw new IllegalStateException("BLUEMOON_PROFILE phải là demo hoặc production.");
         }
         url = setting(env, "BLUEMOON_DB_URL", production, "jdbc:mysql://localhost:3307/bluemoon");
+        demoTransfers = !production && url.matches("jdbc:mysql://(?:127\\.0\\.0\\.1|localhost):3308/bluemoon(?:\\?.*)?");
         username = setting(env, "BLUEMOON_DB_USER", production, "bluemoon_app");
         password = setting(env, "BLUEMOON_DB_PASSWORD", production, "bluemoon_dev");
         if (production && (username.strip().equalsIgnoreCase("root") || password.equals("bluemoon_dev")
@@ -29,8 +31,13 @@ public final class Database {
 
     public Database(String url, String username, String password) {
         this.url = url;
+        this.demoTransfers = false;
         this.username = username;
         this.password = password;
+    }
+
+    public boolean demoTransfers() {
+        return demoTransfers;
     }
 
     public Connection openConnection() throws SQLException {

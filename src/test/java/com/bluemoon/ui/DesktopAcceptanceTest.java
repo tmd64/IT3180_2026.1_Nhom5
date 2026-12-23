@@ -140,17 +140,16 @@ class DesktopAcceptanceTest {
                 .filter(c -> c.balance().signum() > 0).findFirst().orElseThrow();
         showView(() -> new ChargesView(services, resident, true));
         try {
-            Platform.runLater(() -> TransferView.submit(stage, services.transfers(), resident, charge));
-            waitFor(() -> dialog() != null);
-            var qr = fx(() -> dialog().lookupAll(".button").stream().filter(n -> n instanceof Button b
-                    && "Xem mã QR".equals(b.getText())).map(Button.class::cast).findFirst().orElseThrow());
-            Platform.runLater(qr::fire);
+            Platform.runLater(() -> TransferView.submit(stage, services.transfers(), resident, charge, () -> {}));
             waitFor(() -> Window.getWindows().stream().anyMatch(w -> w instanceof Stage s && "Mã QR chuyển khoản".equals(s.getTitle())));
             var snapshot = fx(() -> {
                 var pane = Window.getWindows().stream().filter(w -> w instanceof Stage s && "Mã QR chuyển khoản".equals(s.getTitle()))
                         .findFirst().orElseThrow().getScene().getRoot();
                 assertTrue(pane.lookupAll(".label").stream().anyMatch(n -> n instanceof Label l && !l.isTextTruncated()
                         && l.getText() != null && l.getText().startsWith("Chuyển khoản: Ngân hàng TMCP Kỹ thương Việt Nam (Techcombank), ")));
+                assertTrue(pane.lookupAll(".text-field").isEmpty());
+                assertTrue(pane.lookupAll(".label").stream().anyMatch(n -> n instanceof Label l
+                        && "Hệ thống sẽ tự cập nhật khi thanh toán thành công.".equals(l.getText())));
                 assertTrue(pane.lookupAll(".label").stream().noneMatch(n -> n instanceof Label l
                         && l.getText() != null && l.getText().contains("DEMO")));
                 assertTrue(pane.lookupAll(".image-view").stream().anyMatch(n -> n instanceof javafx.scene.image.ImageView image

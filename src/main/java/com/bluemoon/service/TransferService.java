@@ -18,6 +18,26 @@ public final class TransferService {
         this.repository = repository;
     }
 
+    public static final String QR_MESSAGE = "Hệ thống sẽ tự cập nhật khi thanh toán thành công.";
+
+    public boolean automaticQr() {
+        return repository.automaticQr();
+    }
+
+    public long awaitQr(AppUser user, long chargeId, BigDecimal balance) throws SQLException, InterruptedException {
+        if (!automaticQr()) throw new SecurityException("Giao dịch cần được đối soát.");
+        AccessRules.requireRole(user, Role.RESIDENT);
+        BillingRules.validatePaymentAmount(balance);
+        // Both interfaces wait on a virtual thread, without holding a database connection.
+        Thread.sleep(java.time.Duration.ofSeconds(10));
+        AccessRules.requireRole(user, Role.RESIDENT);
+        return repository.settleQr(user.id(), chargeId, balance, LocalDate.now(VIETNAM));
+    }
+
+    public void reportQr(AppUser user, long chargeId, BigDecimal balance) throws SQLException {
+        submit(user, chargeId, balance, user.displayName(), LocalDate.now(VIETNAM), "QR-" + java.util.UUID.randomUUID());
+    }
+
     public List<TransferSubmission> list(AppUser user) throws SQLException {
         AccessRules.requireAnyRole(user, Role.RESIDENT, Role.ACCOUNTANT);
         return repository.list(user);

@@ -849,10 +849,10 @@ Nếu người nộp đưa 600.000 đồng và được trả lại ngay 75.000 
 
 1. Cư dân mở **Phí & công nợ → Thanh toán**. Chọn kỳ và dòng còn nợ của căn. Nếu không thấy dòng, kiểm tra **Bảng kê phải thu** để biết đã trả đủ hay kỳ đã chốt.
 2. Chọn **Thao tác → Chuyển khoản**. Trên web mở **Xem hướng dẫn chuyển khoản** tại khoản cần nộp. Đọc mã căn, khoản, kỳ, số tiền, ngân hàng, tên người nhận, số tài khoản và nội dung chuyển khoản `BM` kèm số của dòng phí.
-3. Chọn **Xem mã QR** khi có. Kiểm tra lại người nhận, số tiền và nội dung sau khi quét. Nếu không hiện QR, kiểm tra cấu hình, giới hạn số tiền và thông tin hướng dẫn với ban quản trị. Không tự đoán tài khoản nhận tiền.
-4. **Ở bản demo**, nút **Xem mã QR demo** dùng để minh họa. Chỉ điền thông tin giả lập vào BlueMoon. **Không chuyển tiền thật.** Ở hệ thống vận hành, chỉ chuyển qua ngân hàng sau khi xác minh đúng người nhận và giữ chứng từ ngân hàng báo thành công.
-5. Trong **Báo đã chuyển khoản**, nhập tên người chuyển đúng giao dịch từ 1 đến 50 ký tự, số tiền thực chuyển nguyên dương, ngày chuyển từ 02/01/1970 đến hôm nay và mã giao dịch ngân hàng từ 1 đến 120 ký tự. Nếu nộp một phần, ghi đúng số đã chuyển.
-6. Bấm **Gửi đối chiếu** trên máy tính hoặc **Gửi thông tin** trên web. Mở **Phí & công nợ → Chuyển khoản** và kiểm tra mã, số tiền, ngày và trạng thái.
+3. QR hiển thị ngay với số tiền còn nợ và nội dung chuyển khoản. Không cần nhập mã tham chiếu, tên người chuyển hay ngày chuyển. Nếu không có QR, kiểm tra thông tin với Ban quản trị.
+4. Khi mở bằng `start.cmd`, hệ thống tự ghi nhận thanh toán khoảng 10 giây sau khi hiện QR. Đóng QR vẫn giữ yêu cầu đã gửi. Không chuyển tiền thật.
+5. Khi vận hành với ngân hàng thật, kiểm tra người nhận và số tiền trước khi chuyển. Sau khi ngân hàng báo thành công, giữ chứng từ và chọn **Tôi đã chuyển khoản** để kế toán đối soát.
+6. Mở **Phí & công nợ → Chuyển khoản** để xem trạng thái và **Lịch sử nộp tiền** để lấy phiếu thu.
 
 ### 20.2. Đọc kết quả đối chiếu
 
@@ -1255,13 +1255,13 @@ Dùng dữ liệu theo hộ ban đầu và giữ nguyên các kỳ đã phát h�
 
 ### 31.5. Báo chuyển, xác nhận rồi đối chiếu sao kê mà không thu lần hai
 
-**Điều kiện** là một khoản mở còn nợ ít nhất 125.000 đồng, có tài khoản cư dân của đúng căn. Dùng hai giao diện, một bên đăng nhập cư dân và bên kia đăng nhập kế toán.
+Mở bằng `start.cmd`. Chọn một khoản đang mở còn nợ, chưa có giao dịch chờ đối soát. Đăng nhập cư dân và kế toán trên hai giao diện.
 
-1. Cư dân vào **Thanh toán**, mở hướng dẫn của dòng đã chọn. Ghi mã `BM`, nhập số tiền giả lập `125000`, mã chưa dùng `DEMO-XN-125`, ngày hợp lệ và tên người chuyển. Gửi đối chiếu. Kiểm tra **Chờ xác nhận** và số nợ chưa đổi.
-2. Kế toán vào **Đối chiếu chuyển khoản**, kiểm tra rồi xác nhận dựa trên chứng từ giả lập của bài. Ghi số phiếu `PT-…`. Số nợ giảm 125.000 đồng nếu không có giao dịch khác.
-3. Cư dân làm mới trang, kiểm tra **Đã xác nhận**, mở thông báo nhận tiền và tìm lại số phiếu trong **Lịch sử nộp tiền**.
-4. Kế toán tạo một dòng CSV theo [mục 21.1](#211-chuẩn-bị-tệp-csv-đúng-định-dạng) với cùng mã `DEMO-XN-125`, cùng ngày, số tiền, người chuyển và đúng `BM`. Nhập sao kê rồi bỏ lọc chờ.
-5. Kết quả cần thấy là một dòng ngân hàng trỏ về **đúng số phiếu ở bước 2**, nợ chỉ giảm 125.000 đồng một lần. Nếu ứng dụng yêu cầu xác minh, so phiếu cũ trước khi ghép.
+1. Cư dân vào **Thanh toán**, chọn **Chuyển khoản**. Ghi lại nội dung `BM` và số tiền hiện trên QR.
+2. Sau khoảng 10 giây, mở **Lịch sử nộp tiền**. Ghi số phiếu `PT-…`, mã giao dịch, ngày và người chuyển.
+3. Kiểm tra trạng thái **Đã xác nhận** và dư nợ của khoản đã chọn.
+4. Kế toán tạo một dòng CSV theo [mục 21.1](#211-chuẩn-bị-tệp-csv-đúng-định-dạng) với cùng mã giao dịch, ngày, số tiền, người chuyển và đúng nội dung `BM`. Nhập sao kê rồi bỏ lọc chờ.
+5. Dòng ngân hàng phải trỏ về **đúng số phiếu ở bước 2**. Nợ chỉ giảm một lần. Nếu ứng dụng yêu cầu xác minh, so phiếu cũ trước khi ghép.
 
 ### 31.6. Theo dõi một phản ánh từ lúc báo đến khi đánh giá
 

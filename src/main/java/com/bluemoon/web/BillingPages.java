@@ -147,6 +147,10 @@ public final class BillingPages {
 
         app.page("/transfers", "Xác nhận chuyển khoản", this::transfers, ACCOUNTANT, RESIDENT);
         app.action("/transfers/submit", "/transfers", this::submitTransfer, RESIDENT);
+        if (transfers.automaticQr()) {
+            app.action("/transfers/settle", "/transfers", v -> transfers.awaitQr(v.user(), v.id("chargeId"),
+                    decimal(v, "expectedBalance", "dư nợ", true)), RESIDENT);
+        }
         app.action("/transfers/confirm", "/transfers", v -> {
             if ("bank".equals(v.get("from"))) v.go("/bank");
             long receipt = transfers.confirm(v.user(), v.id("submissionId"), v.optionalId("transaction"),
@@ -850,12 +854,7 @@ public final class BillingPages {
             } else {
                 ChargeSummary selected = outstanding.stream().filter(c -> c.id() == chargeId).findFirst()
                         .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy khoản thu còn nợ."));
-                html = selected.closed() ? lockedDebt(selected) : transferInstructions(selected) + section("Báo đã chuyển khoản", v.form("/transfers/submit", "Gửi thông tin",
-                        hidden("chargeId", selected.id()) + input("amount", "Số tiền đã chuyển (đồng)", "text",
-                                selected.balance().stripTrailingZeros().toPlainString(), true)
-                        + input("payerName", "Người chuyển", "text", v.user().displayName(), true)
-                        + input("transferredOn", "Ngày chuyển", "date", LocalDate.now(VIETNAM), true)
-                        + input("reference", "Mã giao dịch ngân hàng", "text", "", true)));
+                html = selected.closed() ? lockedDebt(selected) : transferInstructions(v, selected);
             }
         }
         var rows = transfers.list(v.user()).stream().map(t -> {
@@ -889,21 +888,29 @@ public final class BillingPages {
                 + hidden("expectedBalance", balance.toPlainString());
     }
 
-    private static String transferInstructions(ChargeSummary charge) {
+    private String transferInstructions(WebApp.View v, ChargeSummary charge) {
         String reference = PaymentQr.reference(charge.id());
         String bank = text(PaymentQr.bankInformation());
-        String qr = PaymentQr.configuredPng(charge.id(), charge.balance())
-                .map(bytes -> "<img alt=\"VietQR chuyển khoản " + reference + "\" src=\"data:image/png;base64,"
+        var png = PaymentQr.configuredPng(charge.id(), charge.balance());
+        String qr = png.map(bytes -> "<img id=\"transfer-qr\" alt=\"VietQR chuyển khoản " + reference + "\" src=\"data:image/png;base64,"
                         + Base64.getEncoder().encodeToString(bytes) + "\">")
-                .orElse("<p>Không có mã VietQR cho khoản này. Hãy kiểm tra thông tin trước khi chuyển thủ công.</p>");
+                .orElse("<p>Không có mã VietQR cho khoản này. Vui lòng kiểm tra thông tin với Ban quản trị.</p>");
+        String fields = hidden("chargeId", charge.id()) + hidden("expectedBalance", charge.balance().toPlainString());
+        String action = png.isPresent() && transfers.automaticQr()
+                ? "<div hidden>" + v.form("/transfers/settle", null, fields) + "</div>"
+                : v.form("/transfers/submit", "Tôi đã chuyển khoản", fields);
         return section("Hướng dẫn chuyển khoản", "<p>" + text(charge.feeName()) + " · Kỳ " + text(charge.period()) + "</p>"
                 + "<p>Còn nợ " + money(charge.balance()) + " · " + link("/transfers", "Chọn khoản khác") + "</p>"
                 + "<p>" + bank + "<br><strong>Nội dung chuyển khoản: " + reference
-                + "</strong><br>" + text(ResidentNotice.TRANSFER_GUIDANCE)
-                + "</p>" + qr);
+                + "</strong></p>" + qr + "<p id=\"transfer-status\" role=\"status\">" + text(TransferService.QR_MESSAGE) + "</p>" + action);
     }
 
     private void submitTransfer(WebApp.View v) throws SQLException {
+        if (!v.get("expectedBalance").isBlank()) {
+            transfers.reportQr(v.user(), v.id("chargeId"), decimal(v, "expectedBalance", "dư nợ", true));
+            v.message("Đã gửi thông tin để kế toán đối chiếu.");
+            return;
+        }
         transfers.submit(v.user(), v.id("chargeId"), decimal(v, "amount", "số tiền", true), v.get("payerName"),
                 date(v, "transferredOn", "ngày chuyển", true), v.get("reference"));
     }

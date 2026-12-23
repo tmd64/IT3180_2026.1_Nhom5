@@ -205,7 +205,9 @@ final class ChargesView extends VBox {
                     items -> items.stream().filter(current -> current.id() == charge.id() && current.balance().signum() > 0)
                             .findFirst().ifPresentOrElse(current -> {
                                 if (current.closed()) Ui.info("Kỳ đã chốt sổ", ResidentNotice.CLOSED_PERIOD);
-                                else TransferView.submit(getScene().getWindow(), services.transfers(), user, current);
+                                else TransferView.submit(getScene().getWindow(), services.transfers(), user, current, () -> {
+                                    if (getScene() != null) refresh();
+                                });
                             }, this::refresh))));
         } else if (charge.balance().signum() > 0 && user.role() == Role.ACCOUNTANT) {
             menu.getItems().add(action("Ghi nhận thanh toán", () -> recordPayment(charge)));
