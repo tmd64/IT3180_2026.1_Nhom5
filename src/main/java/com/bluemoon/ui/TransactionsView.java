@@ -46,6 +46,7 @@ final class TransactionsView extends VBox {
         exportCsv.setDisable(true);
         exportCsv.setOnAction(event -> exportResults());
         table.setPlaceholder(Ui.empty(tableStatus));
+        configureTable();
         var selection = table.enableMultipleSelection();
         var selectedCount = Bindings.size(selection);
         var downloadReceipt = Ui.button("Xuất PDF biên lai", false);
@@ -69,7 +70,6 @@ final class TransactionsView extends VBox {
         }
         toolbar.disableProperty().bind(loading);
         getChildren().add(Ui.tableCard(table, toolbar));
-        configureTable();
         table.disableProperty().bind(loading);
         table.setOnSort(event -> {
             event.consume();

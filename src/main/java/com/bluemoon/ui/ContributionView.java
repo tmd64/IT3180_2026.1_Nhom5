@@ -334,9 +334,7 @@ final class ContributionView extends VBox {
     }
 
     private static DatePicker datePicker(LocalDate initialDate) {
-        DatePicker picker = new DatePicker(initialDate);
-        picker.setConverter(new javafx.util.converter.LocalDateStringConverter(DAY, DAY));
-        picker.setPromptText("dd/mm/yyyy");
+        DatePicker picker = Ui.datePicker(initialDate);
         style(picker);
         return picker;
     }

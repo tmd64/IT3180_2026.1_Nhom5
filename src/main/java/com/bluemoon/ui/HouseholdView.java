@@ -18,6 +18,7 @@ final class HouseholdView extends VBox {
     private final AppUser user;
     private final boolean admin;
     private final ComboBox<Candidate> people = new ComboBox<>();
+    private final VBox roster = new VBox(6);
     private final TextField phone = Ui.textField("Số điện thoại của thành viên");
     private final PasswordField current = new PasswordField();
     private final CheckBox confirm = new CheckBox("Thu hồi tất cả tài khoản cư dân khác của căn này");
@@ -39,6 +40,7 @@ final class HouseholdView extends VBox {
         current.setMaxWidth(460);
         phone.setMaxWidth(460);
         confirm.setWrapText(true);
+        if (!admin) getChildren().add(roster);
         getChildren().addAll(description, status);
         field(admin ? "Người nhận bàn giao" : "Thành viên", people);
         if (admin) getChildren().add(confirm);
@@ -72,9 +74,21 @@ final class HouseholdView extends VBox {
         people.getItems().clear();
         clear();
         status.setText("Đang tải danh sách…");
-        Ui.runInBackground(() -> service.candidates(user), choices -> {
-            people.getItems().setAll(choices);
-            status.setText(!choices.isEmpty() ? "" : admin ? "Chưa có thành viên đủ điều kiện nhận bàn giao."
+        record Household(java.util.List<Candidate> choices, java.util.List<HouseholdService.Member> members) {}
+        roster.getChildren().clear();
+        Ui.runInBackground(() -> new Household(service.candidates(user), admin ? java.util.List.of() : service.members(user)), data -> {
+            if (!data.members().isEmpty()) {
+                var members = new PagedTable<HouseholdService.Member>();
+                members.getColumns().add(Ui.textColumn("Họ tên", 160, 250, HouseholdService.Member::displayName));
+                members.getColumns().add(Ui.textColumn("Vai trò", 100, 140, HouseholdService.Member::roleLabel));
+                members.getColumns().add(Ui.textColumn("Tài khoản", 155, 210, HouseholdService.Member::status));
+                members.setRows(data.members());
+                var list = members.inDialog(90 + 40 * Math.min(4, data.members().size()));
+                if (data.members().size() <= ResultPager.SIZE) list.getChildren().remove(members.pager);
+                roster.getChildren().addAll(Ui.label("Thành viên căn " + data.members().getFirst().code(), "bm-strong"), list);
+            }
+            people.getItems().setAll(data.choices());
+            status.setText(!data.choices().isEmpty() ? "" : admin ? "Chưa có thành viên đủ điều kiện nhận bàn giao."
                     : "Chỉ chủ hộ đã xác minh mới được thêm thành viên đang ở cùng hộ, có giấy tờ và chưa có tài khoản.");
             setDisable(false);
         }, this::failed);

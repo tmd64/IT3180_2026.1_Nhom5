@@ -99,6 +99,11 @@ class ResidentDirectoryTest {
                 assertEquals(3, last.residentCount());
                 assertNull(last.rows().getFirst().resident());
                 assertEquals(3, directory.exportRows(admin, all).size());
+                var selected = java.util.Set.of(1L, 3L);
+                assertEquals(List.of(1L, 3L), directory.exportRows(admin, all, selected).stream()
+                        .map(entry -> entry.resident().id()).toList());
+                assertThrows(IllegalArgumentException.class, () -> directory.exportRows(admin, filter, java.util.Set.of(1L, 2L)));
+                assertThrows(SecurityException.class, () -> directory.exportRows(resident, all, selected));
                 assertEquals(2, directory.searchPage(resident, all, 0, 1).total());
                 var pastEnd = directory.searchPage(admin, all, 4, 1);
                 assertEquals(4, pastEnd.total());

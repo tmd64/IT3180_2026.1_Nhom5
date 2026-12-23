@@ -4,6 +4,7 @@ import com.bluemoon.config.Database;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.Role;
 import com.bluemoon.service.HouseholdService.Candidate;
+import com.bluemoon.service.HouseholdService.Member;
 import com.bluemoon.service.SessionExpiredException;
 
 import java.sql.Connection;
@@ -33,6 +34,32 @@ public final class HouseholdRepository {
     private final Database database;
 
     public HouseholdRepository(Database database) { this.database = database; }
+
+    public List<Member> members(AppUser user) throws SQLException {
+        try (var connection = database.openConnection(); var query = connection.prepareStatement("""
+                SELECT a.code, r.full_name, r.relationship = 'HEAD', r.id = me.id,
+                       CASE WHEN u.id IS NULL THEN 'Chưa cấp tài khoản' WHEN u.active THEN 'Đang hoạt động' ELSE 'Đã khóa' END
+                FROM app_users viewer JOIN apartments a ON a.id = viewer.apartment_id AND a.active
+                JOIN household_accounts own ON own.user_id = viewer.id
+                JOIN residents me ON me.id = own.current_resident_id AND me.apartment_id = a.id
+                    AND me.move_out_date IS NULL AND me.move_in_date <= CURRENT_DATE
+                JOIN residents r ON r.apartment_id = a.id AND r.move_out_date IS NULL AND r.move_in_date <= CURRENT_DATE
+                LEFT JOIN household_accounts h ON h.current_resident_id = r.id
+                LEFT JOIN app_users u ON u.id = h.user_id AND u.apartment_id = a.id AND u.role = 'RESIDENT'
+                WHERE viewer.id = ? AND viewer.session_version = ? AND viewer.active AND viewer.role = 'RESIDENT' AND a.id = ?
+                ORDER BY r.relationship = 'HEAD' DESC, r.full_name, r.id
+                """)) {
+            query.setLong(1, user.id());
+            query.setLong(2, user.session().version());
+            query.setLong(3, user.apartmentId());
+            var members = new ArrayList<Member>();
+            try (var rows = query.executeQuery()) {
+                while (rows.next()) members.add(new Member(rows.getString(1), rows.getString(2), rows.getBoolean(3),
+                        rows.getBoolean(4), rows.getString(5)));
+            }
+            return members;
+        }
+    }
 
     public List<Candidate> candidates(AppUser user) throws SQLException {
         return AppRepository.inPaymentTransaction(database, connection -> {

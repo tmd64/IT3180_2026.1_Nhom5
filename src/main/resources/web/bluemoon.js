@@ -303,7 +303,58 @@ function setupReceiptSelection() {
     sync();
 }
 
+function setupRosterSelection() {
+    const controls = document.getElementById('roster-selection');
+    if (!controls) return;
+    const links = controls.previousElementSibling.querySelectorAll('a');
+    const download = [...links].find(link => new URL(link.href).searchParams.get('format') === 'xlsx');
+    if (!download) return;
+    const label = download.textContent;
+    const boxes = document.querySelectorAll('input[data-resident-id]');
+    const clear = controls.querySelector('[data-clear]');
+    const selectPage = controls.querySelector('[data-page]');
+    const selected = new Set((new URLSearchParams(location.search).get('selected') || '')
+        .split(',').filter(id => /^[1-9][0-9]{0,18}$/.test(id)));
+    const sync = () => {
+        for (const box of boxes) box.checked = selected.has(box.dataset.residentId);
+        clear.disabled = selected.size === 0;
+        controls.querySelector('[role=status]').textContent = `Đã chọn ${selected.size} người`;
+        download.textContent = selected.size ? `Xuất Excel (${selected.size})` : label;
+        for (const link of links) {
+            const url = new URL(link.href);
+            if (selected.size) url.searchParams.set('selected', [...selected].join(','));
+            else url.searchParams.delete('selected');
+            link.href = url.href;
+        }
+    };
+    for (const box of boxes) {
+        box.hidden = false;
+        box.onchange = () => {
+            if (box.checked) selected.add(box.dataset.residentId);
+            else selected.delete(box.dataset.residentId);
+            sync();
+        };
+    }
+    selectPage.disabled = !boxes.length;
+    selectPage.onclick = () => {
+        for (const box of boxes) selected.add(box.dataset.residentId);
+        sync();
+    };
+    clear.onclick = () => { selected.clear(); sync(); };
+    controls.hidden = false;
+    sync();
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+    setupRosterSelection();
+    document.addEventListener('click', event => {
+        const field = event.target;
+        if (!field.matches('input[type="date"]:enabled:not([readonly])') || !field.showPicker || !event.isTrusted) return;
+        try {
+            field.showPicker();
+            event.preventDefault();
+        } catch { /* Keep native date entry when a browser restricts showPicker. */ }
+    });
     paginate(document);
     setupReceiptSelection();
     if (['/dashboard', '/charges', '/collection', '/billing', '/debts', '/bank'].includes(location.pathname)) {

@@ -16,6 +16,8 @@ import javafx.scene.Parent;
 import javafx.scene.control.*;
 import javafx.scene.image.PixelFormat;
 import javafx.stage.Stage;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.stage.StageStyle;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -70,6 +72,32 @@ class DesktopAcceptanceTest {
     }
 
     @Test
+    void daySelectedFromCalendarSurvivesEditorCommit() throws Exception {
+        showView(() -> Ui.datePicker(LocalDate.of(2026, 12, 1)));
+        try {
+            var target = LocalDate.of(2026, 12, 17);
+            fx(() -> { ((DatePicker) root()).show(); return null; });
+            fx(() -> {
+                var cell = javafx.stage.Window.getWindows().stream()
+                        .filter(w -> w instanceof javafx.stage.PopupWindow popup && popup.getOwnerWindow() == stage)
+                        .flatMap(w -> w.getScene().getRoot().lookupAll(".day-cell").stream())
+                        .filter(n -> n instanceof DateCell day && target.equals(day.getItem())).findFirst().orElseThrow();
+                cell.fireEvent(new MouseEvent(MouseEvent.MOUSE_CLICKED, 1, 1, 1, 1, MouseButton.PRIMARY, 1,
+                        false, false, false, false, false, false, false, false, false, true, null));
+                return null;
+            });
+            fx(() -> {
+                var picker = (DatePicker) root();
+                assertFalse(picker.isShowing());
+                assertEquals("17/12/2026", picker.getEditor().getText());
+                picker.commitValue();
+                assertEquals(target, picker.getValue());
+                return null;
+            });
+        } finally { fx(() -> { stage.close(); return null; }); }
+    }
+
+    @Test
     void departedDetailsShowSelectedPersonAndDepartureDate() throws Exception {
         var services = isolatedServices();
         var admin = new AppUser(1, "qa", "QA", Role.ADMIN);
@@ -104,7 +132,7 @@ class DesktopAcceptanceTest {
     }
 
     @Test
-    void residentSeesDemoWarningTogetherWithPaymentQr() throws Exception {
+    void residentSeesPaymentQrWithNeutralBankInformation() throws Exception {
         var services = isolatedServices();
         var home = services.apartments().list(new AppUser(1, "qa", "QA", Role.ADMIN)).getFirst();
         var resident = new AppUser(99999, "member", "QA member", Role.RESIDENT, home.id());
@@ -115,14 +143,16 @@ class DesktopAcceptanceTest {
             Platform.runLater(() -> TransferView.submit(stage, services.transfers(), resident, charge));
             waitFor(() -> dialog() != null);
             var qr = fx(() -> dialog().lookupAll(".button").stream().filter(n -> n instanceof Button b
-                    && "Xem mã QR demo".equals(b.getText())).map(Button.class::cast).findFirst().orElseThrow());
+                    && "Xem mã QR".equals(b.getText())).map(Button.class::cast).findFirst().orElseThrow());
             Platform.runLater(qr::fire);
-            waitFor(() -> Window.getWindows().stream().anyMatch(w -> w instanceof Stage s && "Mã QR demo".equals(s.getTitle())));
+            waitFor(() -> Window.getWindows().stream().anyMatch(w -> w instanceof Stage s && "Mã QR chuyển khoản".equals(s.getTitle())));
             var snapshot = fx(() -> {
-                var pane = Window.getWindows().stream().filter(w -> w instanceof Stage s && "Mã QR demo".equals(s.getTitle()))
+                var pane = Window.getWindows().stream().filter(w -> w instanceof Stage s && "Mã QR chuyển khoản".equals(s.getTitle()))
                         .findFirst().orElseThrow().getScene().getRoot();
                 assertTrue(pane.lookupAll(".label").stream().anyMatch(n -> n instanceof Label l && !l.isTextTruncated()
-                        && l.getText() != null && l.getText().startsWith("DEMO: Không chuyển tiền thật.")));
+                        && l.getText() != null && l.getText().startsWith("Chuyển khoản: Ngân hàng TMCP Kỹ thương Việt Nam (Techcombank), ")));
+                assertTrue(pane.lookupAll(".label").stream().noneMatch(n -> n instanceof Label l
+                        && l.getText() != null && l.getText().contains("DEMO")));
                 assertTrue(pane.lookupAll(".image-view").stream().anyMatch(n -> n instanceof javafx.scene.image.ImageView image
                         && image.getImage() != null && image.getAccessibleText().endsWith("BM" + charge.id())));
                 return pane.snapshot(null, null);
@@ -520,7 +550,7 @@ class DesktopAcceptanceTest {
                                 assertTrue(root().lookupAll(".label").stream().noneMatch(n -> n instanceof Label l
                                         && l.getText() != null && l.getText().startsWith("Không tải được")), name);
                                 if (role == Role.RESIDENT && button.getText().equals("Tổng quan")) {
-                                    assertTrue(hasMessage("DEMO: Không chuyển tiền thật."), name);
+                                    assertTrue(hasMessage("Chuyển khoản: Ngân hàng TMCP Kỹ thương Việt Nam (Techcombank), "), name);
                                 }
                                 if (role == Role.RESIDENT && button.getText().equals("Tài khoản hộ")) {
                                     assertTrue(root().lookupAll(".label").stream().anyMatch(n -> n instanceof Label l

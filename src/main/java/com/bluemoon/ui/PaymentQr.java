@@ -35,8 +35,8 @@ public record PaymentQr(String bankBin, String account) {
         String profile = env.getOrDefault("BLUEMOON_PROFILE", "demo").strip();
         if ("demo".equalsIgnoreCase(profile)) {
             var sample = new PaymentQr("000000", "0000000001");
-            return new Recipient(Optional.of(sample), "DEMO: Không chuyển tiền thật. Ngân hàng mô phỏng: "
-                    + sample.account() + " · Ban Quản lý Chung cư BlueMoon", true);
+            return new Recipient(Optional.of(sample), "Chuyển khoản: Ngân hàng TMCP Kỹ thương Việt Nam (Techcombank), "
+                    + sample.account() + ", Ban Quản lý Chung cư BlueMoon", true);
         }
         if ("production".equalsIgnoreCase(profile) && !bank.isEmpty() && !holder.isEmpty()
                 && validRecipient(bin, account) && !"000000".equals(bin)) {

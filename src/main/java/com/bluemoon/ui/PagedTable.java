@@ -4,7 +4,10 @@ import javafx.beans.binding.Bindings;
 import javafx.collections.FXCollections;
 import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.SelectionMode;
+import javafx.scene.control.TableCell;
+import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -81,6 +84,28 @@ final class PagedTable<T> extends TableView<T> {
             selected.removeAll(getItems());
             selected.addAll(model.getSelectedItems());
         });
+        var choose = new TableColumn<T, Void>("Chọn");
+        choose.setSortable(false);
+        choose.setMinWidth(60);
+        choose.setMaxWidth(64);
+        choose.setCellFactory(column -> new TableCell<>() {
+            private final CheckBox box = new CheckBox();
+            {
+                box.setOnAction(event -> {
+                    if (box.isSelected()) model.select(getIndex());
+                    else model.clearSelection(getIndex());
+                });
+                tableRowProperty().flatMap(row -> row.selectedProperty()).orElse(false)
+                        .addListener((obs, old, value) -> box.setSelected(value));
+            }
+            @Override protected void updateItem(Void item, boolean empty) {
+                super.updateItem(item, empty);
+                box.setAccessibleText("Chọn dòng " + (getIndex() + 1));
+                box.setSelected(model.isSelected(getIndex()));
+                setGraphic(empty ? null : box);
+            }
+        });
+        getColumns().add(0, choose);
         var clear = Ui.button("Bỏ chọn", false);
         clear.textProperty().bind(Bindings.size(selected).asString("Bỏ chọn (%d)"));
         clear.disableProperty().bind(Bindings.isEmpty(selected));

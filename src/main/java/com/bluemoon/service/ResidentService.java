@@ -17,6 +17,7 @@ import java.time.LocalDate;
 import java.time.Period;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 public final class ResidentService {
     private final AppRepository repository;
@@ -49,7 +50,17 @@ public final class ResidentService {
     }
 
     public List<ResidentDirectoryEntry> exportRows(AppUser user, DirectoryFilter filter) throws SQLException {
-        return directory(user, filter, null, true).rows();
+        return exportRows(user, filter, Set.of());
+    }
+
+    public List<ResidentDirectoryEntry> exportRows(AppUser user, DirectoryFilter filter, Set<Long> selected) throws SQLException {
+        var rows = directory(user, filter, null, true).rows();
+        if (selected.isEmpty()) return rows;
+        var matches = rows.stream().filter(row -> row.resident() != null && selected.contains(row.resident().id())).toList();
+        if (matches.size() != selected.size()) {
+            throw new IllegalArgumentException("Danh sách nhân khẩu đã thay đổi. Hãy tải lại và chọn lại người cần xuất.");
+        }
+        return matches;
     }
 
     private DirectoryPage directory(AppUser user, DirectoryFilter filter, AppRepository.PageRequest page,

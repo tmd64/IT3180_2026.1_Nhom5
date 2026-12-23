@@ -252,7 +252,6 @@ tbody tr:hover { background: var(--page); }
 .empty { color: var(--secondary); margin-block: .6rem; }
 .panel:has(img[alt^=VietQR]) { display: grid; grid-template-columns: 1fr auto; column-gap: 2rem; align-content: start; }
 .panel img[alt^=VietQR] { grid-area: 1 / 2 / 5 / 3; max-width: 100%; border-radius: .7rem; border: 1px solid var(--rule); align-self: center; }
-#transfer-demo { display: block; background: var(--tint); color: var(--ink); padding: .8rem 1rem; border-radius: .6rem; font-weight: 500; }
 .overview { font-variant-numeric: tabular-nums; }
 .dashboard-title, .debt-tools, .home { display: flex; gap: .55rem; align-items: center; }
 .dashboard-title, .debt-tools { flex-wrap: wrap; margin-bottom: .4rem; }

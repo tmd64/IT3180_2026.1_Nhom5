@@ -407,7 +407,7 @@ final class DashboardView extends VBox {
     }
 
     private static HBox bankInformation(List<ChargeSummary> charges) {
-        if (PaymentQr.configured().isEmpty() || PaymentQr.isDemo()) {
+        if (PaymentQr.configured().isEmpty()) {
             return Ui.alert(PaymentQr.bankInformation(), "warning", "alert-triangle");
         }
         var open = charges.stream().filter(charge -> charge.balance().signum() > 0).toList();

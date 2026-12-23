@@ -891,19 +891,15 @@ public final class BillingPages {
 
     private static String transferInstructions(ChargeSummary charge) {
         String reference = PaymentQr.reference(charge.id());
-        boolean demo = PaymentQr.isDemo();
         String bank = text(PaymentQr.bankInformation());
-        if (demo) bank = "<strong id=\"transfer-demo\">" + bank + "</strong>";
         String qr = PaymentQr.configuredPng(charge.id(), charge.balance())
-                .map(bytes -> "<img alt=\"VietQR chuyển khoản " + reference + "\""
-                        + (demo ? " aria-describedby=\"transfer-demo\"" : "") + " src=\"data:image/png;base64,"
+                .map(bytes -> "<img alt=\"VietQR chuyển khoản " + reference + "\" src=\"data:image/png;base64,"
                         + Base64.getEncoder().encodeToString(bytes) + "\">")
-                .orElse(demo ? "<p>Không có mã VietQR demo cho khoản này.</p>"
-                        : "<p>Không có mã VietQR cho khoản này. Hãy kiểm tra thông tin trước khi chuyển thủ công.</p>");
+                .orElse("<p>Không có mã VietQR cho khoản này. Hãy kiểm tra thông tin trước khi chuyển thủ công.</p>");
         return section("Hướng dẫn chuyển khoản", "<p>" + text(charge.feeName()) + " · Kỳ " + text(charge.period()) + "</p>"
                 + "<p>Còn nợ " + money(charge.balance()) + " · " + link("/transfers", "Chọn khoản khác") + "</p>"
                 + "<p>" + bank + "<br><strong>Nội dung chuyển khoản: " + reference
-                + "</strong><br>" + (demo ? "Dùng thông tin giả để thử gửi đối chiếu." : text(ResidentNotice.TRANSFER_GUIDANCE))
+                + "</strong><br>" + text(ResidentNotice.TRANSFER_GUIDANCE)
                 + "</p>" + qr);
     }
 

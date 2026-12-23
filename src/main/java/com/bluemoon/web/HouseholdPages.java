@@ -50,7 +50,11 @@ final class HouseholdPages {
                 : view.form("/household/create", "Tạo tài khoản phụ", select("resident", "Thành viên", null,
                 optionMap(candidates, Candidate::residentId, Candidate::toString), true)
                 + input("phone", "Số điện thoại riêng của thành viên", "tel", "", true) + password);
-        return section("Tài khoản phụ", "<p>Thành viên có quyền cư dân, xem thông báo, công nợ và phiếu thu chung của hộ hiện tại, kể cả tên người nộp và ghi chú. Yêu cầu và báo chuyển khoản được tách theo tài khoản."
+        var members = service.members(view.user());
+        String roster = members.isEmpty() ? "" : section("Thành viên căn " + members.getFirst().code(),
+                table(List.of("Họ tên", "Vai trò", "Tài khoản"), members.stream()
+                        .map(member -> List.of(text(member.displayName()), text(member.roleLabel()), text(member.status()))).toList()));
+        return roster + section("Tài khoản phụ", "<p>Thành viên có quyền cư dân, xem thông báo, công nợ và phiếu thu chung của hộ hiện tại, kể cả tên người nộp và ghi chú. Yêu cầu và báo chuyển khoản được tách theo tài khoản."
                 + "</p><p><strong>Kích hoạt tài khoản phụ</strong> · " + ACTIVATION + "</p>" + fields);
     }
 }

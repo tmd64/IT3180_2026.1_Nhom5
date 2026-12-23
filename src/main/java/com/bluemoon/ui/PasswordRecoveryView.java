@@ -1,7 +1,6 @@
 package com.bluemoon.ui;
 
 import com.bluemoon.recovery.RecoveryClient;
-import com.bluemoon.recovery.RecoveryService;
 import com.bluemoon.service.AccountService;
 import com.bluemoon.service.ContactInfo;
 import javafx.application.Platform;
@@ -76,7 +75,7 @@ final class PasswordRecoveryView extends VBox {
         error.setText("");
         submit.setText(requestLabel());
         String help = client != null && client.isDemo()
-                ? "Bản demo dùng mã cố định và không gửi SMS. Mã có hiệu lực trong 5 phút."
+                ? "Mã xác minh có hiệu lực trong 5 phút."
                 : "Mã OTP được gửi qua SMS và có hiệu lực trong 5 phút.";
         showStep("Lấy lại mật khẩu", "Nhập CCCD/CMND và số điện thoại đã xác minh cho tài khoản cư dân.",
                 identityField, phoneField, AuthLayout.alert(new Label(help), false));
@@ -119,8 +118,7 @@ final class PasswordRecoveryView extends VBox {
             challenge = requestedId;
             nationalId.clear();
             phone.clear();
-            String subtitle = client.isDemo() ? "Nhập mã demo " + RecoveryService.DEMO_OTP + " và chọn mật khẩu mới."
-                    : "Nhập mã xác minh và chọn mật khẩu mới.";
+            String subtitle = "Nhập mã xác minh và chọn mật khẩu mới.";
             String resendHelp = "Bạn có thể yêu cầu mã mới sau 5 phút.";
             Label instructions = new Label(client.isDemo() ? resendHelp : "Kiểm tra tin nhắn SMS. " + resendHelp);
             otp.setOnAction(event -> AuthLayout.focusField(passwordField));

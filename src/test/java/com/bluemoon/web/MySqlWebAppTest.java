@@ -214,7 +214,8 @@ class MySqlWebAppTest {
             assertRedirect("/forgot", guest.post("/forgot/restart", "/forgot", Map.of()));
             assertTrue(guest.get("/forgot").body().contains("action=\"/forgot/request\""));
             assertRedirect("/forgot", guest.post("/forgot/request", "/forgot", Map.of("nationalId", nationalId, "phone", phone)));
-            assertTrue(guest.get("/forgot").body().contains("<strong>111111</strong>"));
+            assertFalse(guest.get("/forgot").body().contains("111111"));
+            assertFalse(guest.get("/forgot").body().contains("demo"));
             assertRedirect("/forgot", guest.post("/forgot/complete", "/forgot", Map.of("otp", "000000",
                     "password", RESET_PASSWORD, "confirmation", RESET_PASSWORD)));
             assertRedirect("/login", guest.post("/forgot/complete", "/forgot", Map.of("otp", "111111",

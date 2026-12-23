@@ -24,6 +24,17 @@ public final class HouseholdService {
         auth = new AuthService(new AppRepository(database));
     }
 
+    public record Member(String code, String name, boolean head, boolean self, String status) {
+        public String roleLabel() { return head ? "Chủ hộ" : "Thành viên"; }
+        public String displayName() { return name + (self ? " (Bạn)" : ""); }
+    }
+
+    public List<Member> members(AppUser user) throws SQLException {
+        AccessRules.requireRole(user, Role.RESIDENT);
+        if (user.session() == null || user.apartmentId() == null) throw new SessionExpiredException();
+        return repository.members(user);
+    }
+
     public List<Candidate> candidates(AppUser user) throws SQLException {
         AccessRules.requireAnyRole(user, Role.ADMIN, Role.RESIDENT);
         if (user.session() == null) throw new SessionExpiredException();

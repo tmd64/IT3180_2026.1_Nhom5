@@ -15,7 +15,10 @@ import com.bluemoon.model.Domain.Role;
 import com.bluemoon.service.AccessRules;
 import com.bluemoon.service.HouseholdHeadExistsException;
 import com.bluemoon.service.ResidentService.DirectoryFilter;
+import javafx.beans.binding.Bindings;
 import javafx.beans.property.SimpleBooleanProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableSet;
 import javafx.event.ActionEvent;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -38,6 +41,7 @@ import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 
@@ -52,6 +56,7 @@ final class ResidentView extends VBox {
     private final Label tableStatus = Ui.label("", "muted");
     private final Label actionStatus = Ui.label("", "muted");
     private final Button export = Ui.button("Xuất Excel", false);
+    private final ObservableSet<Long> selected = FXCollections.observableSet();
     private final ResultPager pager = new ResultPager(this::loadPage);
     private DirectoryFilter applied;
 
@@ -86,7 +91,21 @@ final class ResidentView extends VBox {
         if (user.role() == Role.ADMIN) {
             Button add = Ui.button("Thêm nhân khẩu", true);
             add.setOnAction(event -> edit(null));
-            export.setTooltip(new Tooltip("Xuất nhân khẩu theo bộ lọc đã áp dụng trên tất cả các trang."));
+            export.setTooltip(new Tooltip("Xuất người đã chọn trên mọi trang. Nếu chưa chọn ai, xuất tất cả theo bộ lọc."));
+            export.textProperty().bind(Bindings.when(Bindings.isEmpty(selected)).then("Xuất Excel")
+                    .otherwise(Bindings.size(selected).asString("Xuất Excel (%d)")));
+            var selectPage = Ui.button("Chọn cả trang", false);
+            selectPage.setOnAction(event -> {
+                for (var row : table.getItems()) if (row.resident() != null) selected.add(row.resident().id());
+                table.refresh();
+            });
+            var unselect = Ui.button("Bỏ chọn", false);
+            unselect.disableProperty().bind(Bindings.isEmpty(selected));
+            unselect.setOnAction(event -> {
+                selected.clear();
+                table.refresh();
+            });
+            pager.getChildren().addAll(2, List.of(selectPage, unselect));
             export.setOnAction(event -> exportRoster());
             includeDeparted.setOnAction(event -> {
                 if (includeDeparted.isSelected()) statusFilter.setValue(null);
@@ -148,11 +167,30 @@ final class ResidentView extends VBox {
         });
         if (user.role() == Role.ADMIN) actions.setMinWidth(272);
         table.getColumns().add(4, actions);
+        if (user.role() == Role.ADMIN) {
+            var choose = Ui.<ResidentDirectoryEntry>actionColumn("Chọn", entry -> {
+                if (entry.resident() == null) return null;
+                var resident = entry.resident();
+                var box = new CheckBox();
+                box.setAccessibleText("Chọn " + resident.fullName() + " · " + entry.apartment().code());
+                box.setSelected(selected.contains(resident.id()));
+                box.disableProperty().bind(busy);
+                box.setOnAction(event -> {
+                    if (box.isSelected()) selected.add(resident.id());
+                    else selected.remove(resident.id());
+                });
+                return box;
+            });
+            choose.setMinWidth(60);
+            choose.setPrefWidth(60);
+            table.getColumns().add(0, choose);
+        }
         table.setSelectionModel(null);
     }
 
     private void load() {
         if (busy.get()) return;
+        selected.clear();
         applied = new DirectoryFilter(search.getText(), statusFilter.getValue(), includeDeparted.isSelected(), LocalDate.now(VIETNAM));
         loadPage(0);
     }
@@ -188,8 +226,9 @@ final class ResidentView extends VBox {
         var target = MonthlyReportExporter.chooseTarget(getScene().getWindow(), "Xuất danh sách nhân khẩu",
                 "danh-sach-nhan-khau-" + date + ".xlsx", "Bảng tính Excel (*.xlsx)", "*.xlsx");
         if (target == null) return;
+        var ids = Set.copyOf(selected);
         prepare("Đang xuất danh sách nhân khẩu…", "Không xuất được danh sách nhân khẩu", () -> {
-            var rows = services.residents().exportRows(user, filter);
+            var rows = services.residents().exportRows(user, filter, ids);
             ResidentRosterExporter.write(user, target, rows, date);
             return target;
         }, saved -> Ui.info("Đã xuất Excel", "Tệp đã được lưu tại:\n" + saved.toAbsolutePath()));

@@ -8,7 +8,6 @@ import com.bluemoon.model.Domain.Role;
 import com.bluemoon.model.Domain.UserAccount;
 import com.bluemoon.model.ResidentNotice;
 import com.bluemoon.recovery.RecoveryClient;
-import com.bluemoon.recovery.RecoveryService;
 import com.bluemoon.service.AccountLockedException;
 import com.bluemoon.service.AccountService;
 import com.bluemoon.service.ApartmentService;
@@ -422,26 +421,23 @@ final class AccountPages {
 
     private String forgot(WebApp.View v) {
         if (v.user() != null) { v.go("/profile"); return ""; }
-        boolean demo = recovery != null && recovery.isDemo();
         if (v.challenge() == null) {
-            String help = demo ? "Bản demo dùng mã cố định và không gửi SMS. Mã có hiệu lực trong 5 phút."
-                    : "Mã OTP được gửi qua SMS và có hiệu lực trong 5 phút.";
+            String help = "Mã OTP được gửi qua SMS và có hiệu lực trong 5 phút.";
             return "<p>Nhập CCCD/CMND và số điện thoại đã xác minh cho tài khoản cư dân.</p>"
-                    + v.form("/forgot/request", demo ? "Tiếp tục" : "Gửi mã OTP", """
+                    + v.form("/forgot/request", "Gửi mã OTP", """
                     <label>CCCD/CMND<input name="nationalId" inputmode="numeric" autocomplete="off" placeholder="CCCD hoặc CMND" autofocus required></label>
                     <label>Số điện thoại<input type="tel" name="phone" autocomplete="tel" placeholder="Số điện thoại đã xác minh" required></label>
                     <p class="auth-help">%s</p>
                     """.formatted(help));
         }
         v.title("Xác minh mã OTP");
-        String subtitle = demo ? "Nhập mã demo <strong>" + RecoveryService.DEMO_OTP + "</strong> và chọn mật khẩu mới."
-                : "Nhập mã xác minh và chọn mật khẩu mới.";
+        String subtitle = "Nhập mã xác minh và chọn mật khẩu mới.";
         return "<p>" + subtitle + "</p>" + v.form("/forgot/complete", "Đặt lại mật khẩu", """
                 <label>Mã OTP<input name="otp" inputmode="numeric" autocomplete="one-time-code" placeholder="Mã gồm 6 chữ số" pattern="[0-9]{6}" autofocus required></label>
                 """ + authPassword(true) + passwordHint() + """
                 <label>Nhập lại mật khẩu mới<input type="password" name="confirmation" autocomplete="new-password" placeholder="Nhập lại mật khẩu mới" required minlength="8"></label>
-                <p class="auth-help">%sBạn có thể yêu cầu mã mới sau 5 phút.</p>
-                """.formatted(demo ? "" : "Kiểm tra tin nhắn SMS. ")) + v.form("/forgot/restart", "Yêu cầu mã mới", "");
+                <p class="auth-help">Bạn có thể yêu cầu mã mới sau 5 phút.</p>
+                """) + v.form("/forgot/restart", "Yêu cầu mã mới", "");
     }
 
     private void requestRecovery(WebApp.View v) {

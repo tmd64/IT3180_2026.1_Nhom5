@@ -196,7 +196,15 @@ final class RecordPages {
         boolean includeDeparted = admin && v.checked("includeDeparted");
         var filter = new DirectoryFilter(v.get("q"), status, includeDeparted, LocalDate.now(VIETNAM));
         if ("xlsx".equals(v.get("format"))) {
-            var rows = residents.exportRows(v.user(), filter);
+            var selected = new java.util.HashSet<Long>();
+            String ids = v.get("selected");
+            if (!ids.isEmpty()) {
+                for (String value : ids.split(",", -1)) {
+                    if (!value.matches("[1-9][0-9]{0,18}")) throw new IllegalArgumentException("Mã nhân khẩu không hợp lệ.");
+                    selected.add(Long.parseLong(value));
+                }
+            }
+            var rows = residents.exportRows(v.user(), filter, selected);
             if (rows.isEmpty()) throw new IllegalArgumentException("Không có nhân khẩu phù hợp để xuất.");
             v.download("danh-sach-nhan-khau-" + filter.asOf() + ".xlsx",
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -241,9 +249,28 @@ final class RecordPages {
         String links = WebHtml.pageLinks(query, "page", page, result.total(), result.residentCount() + " nhân khẩu",
                 admin && result.residentCount() > 0 ? ". <a href=\"" + text(query + "&format=xlsx")
                         + "\">Tải danh sách nhân khẩu theo bộ lọc (XLSX)</a>" : "");
+        var headings = new ArrayList<>(List.of("Căn hộ", "Tầng", "Vị trí căn hộ", "Mã hộ", "Họ tên", "Quan hệ", "Cư trú", "Hồ sơ"));
+        String controls = "";
+        if (admin && result.residentCount() > 0) {
+            headings.addFirst("Chọn");
+            controls = """
+                    <div class="actions screen-only" id="roster-selection" hidden>
+                      <button type="button" data-page>Chọn cả trang</button>
+                      <button type="button" data-clear>Bỏ chọn</button>
+                      <span role="status"></span>
+                    </div>
+                    """;
+        }
+        boolean selectable = !controls.isEmpty();
         return editor + section("Danh sách nhân khẩu", search(v, RESIDENTS, "Mã căn hộ, tầng, vị trí, họ tên hoặc CCCD / CMND", filters)
-                + links + WebHtml.fixedTable("Danh sách nhân khẩu", List.of("Căn hộ", "Tầng", "Vị trí căn hộ", "Mã hộ", "Họ tên", "Quan hệ", "Cư trú", "Hồ sơ"),
-                result.rows().stream().map(entry -> residentRow(entry, admin, pageUrl)).toList()));
+                + links + controls + WebHtml.fixedTable("Danh sách nhân khẩu", headings,
+                result.rows().stream().map(entry -> {
+                    var cells = residentRow(entry, admin, pageUrl);
+                    Resident r = entry.resident();
+                    if (selectable) cells.addFirst(r == null ? "" : "<input type=\"checkbox\" hidden data-resident-id=\""
+                            + r.id() + "\" aria-label=\"Chọn " + text(r.fullName()) + " · " + text(entry.apartment().code()) + "\">");
+                    return cells;
+                }).toList()));
     }
 
     private String householdDetails(WebApp.View v, Apartment a, String pageUrl) throws SQLException {

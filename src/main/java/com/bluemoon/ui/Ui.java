@@ -11,7 +11,10 @@ import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.DateCell;
 import javafx.scene.control.DatePicker;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
@@ -281,6 +284,22 @@ final class Ui {
         var picker = new DatePicker(initialDate);
         picker.setConverter(new LocalDateStringConverter(DATE, DATE_INPUT));
         picker.setPromptText("dd/mm/yyyy");
+        picker.getEditor().setOnMouseClicked(event -> {
+            if (event.getButton() == MouseButton.PRIMARY && !picker.isShowing()) picker.show();
+        });
+        picker.setDayCellFactory(calendar -> {
+            var cell = new DateCell();
+            cell.addEventFilter(MouseEvent.MOUSE_CLICKED, event -> {
+                if (event.getButton() != MouseButton.PRIMARY || cell.isDisabled() || cell.getItem() == null) return;
+                // Keep the editor in sync before focus returns from the popup and commits its text.
+                LocalDate selected = cell.getItem();
+                calendar.getEditor().setText(calendar.getConverter().toString(selected));
+                calendar.setValue(selected);
+                calendar.hide();
+                event.consume();
+            });
+            return cell;
+        });
         return picker;
     }
 

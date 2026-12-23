@@ -393,7 +393,12 @@ class MySqlRecordPagesTest {
         admin.post(page, "/accounts/reset", Map.of("id", id, "current", PASSWORD, "password", initial, "confirmation", initial));
         var member = new Browser(resident.origin(), HttpClient.newBuilder().cookieHandler(new CookieManager()).build());
         member.post("/login", "/login", Map.of("identifier", "0900000012", "password", initial));
+        String family = member.html("/household");
+        assertTrue(family.contains("Chủ hộ QA") && family.contains("Thành viên QA (Bạn)"));
+        assertFalse(family.contains("100000011") || family.contains("100000012"));
         String roster = member.html("/residents?includeDeparted=on");
+        assertFalse(roster.contains("data-resident-id"));
+        assertTrue(admin.html("/residents?q=100000012").contains("data-resident-id=\"" + memberId + "\""));
         assertTrue(roster.contains("100000012"));
         assertFalse(roster.contains("100000011"));
         assertFalse(roster.contains("Cư dân 01"));

@@ -362,8 +362,9 @@ class MySqlBillingWebTest {
         for (String html : List.of(print, invoice)) {
             assertTrue(html.contains("BM" + first + " · "));
             assertTrue(html.contains("BM" + second + " · "));
-            assertTrue(html.contains("DEMO: Không chuyển tiền thật."));
+            assertTrue(html.contains("Chuyển khoản: Ngân hàng TMCP Kỹ thương Việt Nam (Techcombank), "));
             assertTrue(html.contains("Ban Quản lý Chung cư BlueMoon"));
+            assertFalse(html.contains("DEMO"));
             assertTrue(html.contains("Chuyển riêng"));
         }
         assertFalse(invoice.contains("A102"));
@@ -374,10 +375,11 @@ class MySqlBillingWebTest {
         String html = resident.page("/transfers?chargeId=" + first);
         assertTrue(html.contains("Nội dung chuyển khoản: BM" + first));
         assertTrue(html.contains("name=\"amount\" type=\"text\" value=\"90\""));
-        assertTrue(html.contains("<strong id=\"transfer-demo\">DEMO: Không chuyển tiền thật."));
-        assertTrue(html.contains("0000000001 · Ban Quản lý Chung cư BlueMoon"));
+        assertTrue(html.contains("Chuyển khoản: Ngân hàng TMCP Kỹ thương Việt Nam (Techcombank), "));
+        assertTrue(html.contains("0000000001, Ban Quản lý Chung cư BlueMoon"));
         assertTrue(html.contains("alt=\"VietQR chuyển khoản BM" + first + "\""));
-        assertTrue(html.contains("aria-describedby=\"transfer-demo\""));
+        assertFalse(html.contains("DEMO"));
+        assertFalse(html.contains("transfer-demo"));
         assertFalse(html.contains("Chuyển riêng từng khoản"));
         var data = Pattern.compile("src=\"data:image/png;base64,([^\"]+)\"").matcher(html);
         assertTrue(data.find());
@@ -397,7 +399,8 @@ class MySqlBillingWebTest {
     void amountAboveVietQrLimitKeepsManualInstructionsAndReporting() throws Exception {
         String page = resident.page("/transfers?chargeId=" + oversized);
         assertFalse(page.contains("data:image/png"));
-        assertTrue(page.contains("DEMO: Không chuyển tiền thật."));
+        assertTrue(page.contains("Chuyển khoản: Ngân hàng TMCP Kỹ thương Việt Nam (Techcombank), "));
+        assertFalse(page.contains("DEMO"));
         assertFalse(page.contains("chuyển thủ công"));
         assertTrue(page.contains("Nội dung chuyển khoản: BM" + oversized));
         assertTrue(page.contains("action=\"/transfers/submit\""));

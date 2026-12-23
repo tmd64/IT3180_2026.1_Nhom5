@@ -19,9 +19,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class PaymentQrTest {
     @Test
     @EnabledIfEnvironmentVariable(named = "BLUEMOON_ISOLATED_UI", matches = "true")
-    void demoWithoutBankSettingsLabelsTheNonRoutingDesktopQr() throws Exception {
-        assertTrue(PaymentQr.bankInformation().startsWith("DEMO: Không chuyển tiền thật."));
-        assertTrue(PaymentQr.bankInformation().contains("0000000001 · Ban Quản lý Chung cư BlueMoon"));
+    void demoWithoutBankSettingsUsesTheSampleRecipientWithoutWarningLabel() throws Exception {
+        assertTrue(PaymentQr.bankInformation().startsWith("Chuyển khoản: Ngân hàng TMCP Kỹ thương Việt Nam (Techcombank), "));
+        assertTrue(PaymentQr.bankInformation().contains("0000000001, Ban Quản lý Chung cư BlueMoon"));
+        assertFalse(PaymentQr.bankInformation().contains("DEMO"));
         String payload = decode(PaymentQr.configured().orElseThrow());
         assertTrue(payload.contains("0006000000011000000000010208QRIBFTTA"));
         assertTrue(payload.contains("54061250005802VN62070803BM76304"));

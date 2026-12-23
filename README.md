@@ -119,7 +119,7 @@ $env:BLUEMOON_WEB_PORT = '8091'
 
 Mở **[http://127.0.0.1:8091](http://127.0.0.1:8091)** với [tài khoản mẫu](#tài-khoản-mẫu). Để chạy desktop cùng bộ dữ liệu, đặt `BLUEMOON_DB_URL` như trên trong cửa sổ PowerShell khác và chạy `.\mvnw.cmd javafx:run`.
 
-Các tab danh sách dùng **25 dòng mỗi trang**. Chọn **Trang trước** hoặc **Trang sau** như ở mục **Nhân khẩu**. Khi xuất CSV hoặc Excel, tệp gồm toàn bộ kết quả theo bộ lọc. Ở **Lịch sử thu**, bạn có thể chọn phiếu ở nhiều trang để tải chung một tệp PDF.
+Các danh sách có **25 dòng mỗi trang**. Trong **Nhân khẩu**, Ban quản trị có thể tích từng người trên nhiều trang hoặc bấm **Chọn cả trang** rồi **Xuất Excel**. Khi không tích ai, tệp gồm toàn bộ nhân khẩu theo bộ lọc. Trong **Lịch sử thu**, chọn nhiều phiếu để tải chung một tệp PDF.
 
 | Tình huống | Dữ liệu để đối chiếu |
 |---|---|
@@ -127,7 +127,7 @@ Các tab danh sách dùng **25 dòng mỗi trang**. Chọn **Trang trước** ho
 | Phí gửi xe | Căn C1002 có hai xe máy trong tháng 10. Một xe ngừng từ 01/11, phí xe máy giảm từ 140.000 đ xuống 70.000 đ. |
 | Thu nợ và đối soát | A101 còn 380.000 đ phí dịch vụ kỳ 11. Có thể thu 150.000 đ tiền mặt rồi đối chiếu 230.000 đ còn lại bằng sao kê CSV giả lập. |
 | Xem báo cáo | Bốn kỳ từ tháng 9 đến tháng 12/2026 đã có thu chi. Kỳ 9 và 10 đã chốt. Hộ A305 còn 50.000 đ nộp trước sau khi nhận tiền hoàn tháng 12. |
-| Cộng đồng | Mở hai tài khoản A110 để xem kết quả biểu quyết chung của căn và lịch sử đăng ký khách riêng của từng người. |
+| Cộng đồng | Mở hai tài khoản A110 để xem danh sách thành viên, cùng kết quả biểu quyết và lịch sử đăng ký khách riêng của mỗi người. |
 
 Các hồ sơ bổ sung dùng tên và thông tin liên hệ hư cấu. Chỉ sử dụng trong môi trường demo cục bộ. Khi kết thúc, dừng ứng dụng rồi chạy `docker compose -f compose.demo.yaml stop`. Những thay đổi trong buổi demo được giữ cho lần mở sau. Đóng cửa sổ PowerShell để trở về cấu hình mặc định trong phiên mới.
 
