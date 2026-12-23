@@ -2,6 +2,7 @@ const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
+const http = require('node:http');
 
 const origin = 'https://localhost:18443';
 const root = path.resolve(__dirname, '../../..');
@@ -50,6 +51,59 @@ async function checkPagination(browser) {
         assert.equal(await page.locator('.floor li:visible').count(), 28);
         assert.equal(await page.locator('.list-pager:visible').count(), 0);
     } finally { await page.close(); }
+}
+
+
+
+async function assertTargets(page, minimumWidth, minimumHeight, label) {
+    const small = await page.evaluate(([width, height]) => [...document.querySelectorAll(
+        'main .panel-heading a, main td a, main td summary, main details > summary')].flatMap(element => {
+        const style = getComputedStyle(element);
+        const rect = element.getBoundingClientRect();
+        if (style.display === 'none' || style.visibility === 'hidden' || rect.width === 0 || rect.height === 0) return [];
+        if (rect.width >= width && rect.height >= height) return [];
+        return [`${element.textContent.trim().slice(0, 30)} ${Math.round(rect.width)}x${Math.round(rect.height)}`];
+    }), [minimumWidth, minimumHeight]);
+    assert.deepEqual(small, [], label);
+}
+
+async function checkReceiptSelection(browser) {
+    const asset = ext => fs.readFileSync(path.join(root, `src/main/resources/web/bluemoon.${ext}`), 'utf8');
+    const html = ids => `<!doctype html><meta name="viewport" content="width=device-width"><style>${asset('css')}</style>
+        <form id="receipts" method="get" action="/payments/receipts" data-receipt-selection><button>Tải</button></form>
+        <div data-paginate="25"><table class="stack" aria-label="Lịch sử phiếu thu"><tbody>${ids.map(id =>
+            `<tr><td><input class="receipt-select" type="checkbox" form="receipts" name="receipt_${id}" data-receipt-id="${id}" aria-label="Chọn phiếu thu PT-${id}"></td></tr>`).join('')}</tbody></table></div>
+        <script>${asset('js')}</script>`;
+    const server = http.createServer((request, response) => {
+        response.setHeader('Content-Type', 'text/html; charset=utf-8');
+        response.end(html(request.url.startsWith('/p2') ? [26] : [1, 2]));
+    });
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    const page = await browser.newPage({ viewport: { width: 390, height: 800 } });
+    try {
+        const local = `http://127.0.0.1:${server.address().port}`;
+        await page.goto(local + '/p1');
+        assert.equal(await page.evaluate(() => {
+            const event = new Event('submit', { cancelable: true });
+            document.getElementById('receipts').dispatchEvent(event);
+            return event.defaultPrevented;
+        }), true, 'empty receipt selection blocked');
+        await page.locator('[name=receipt_1]').check();
+        assert.deepEqual(await page.evaluate(() => JSON.parse(sessionStorage.getItem('bluemoon-receipt-selection'))), ['1']);
+        await page.goto(local + '/p2');
+        assert.equal(await page.locator('[name=receipt_26]').isChecked(), false);
+        assert.equal(await page.locator('input[data-receipt-hidden]').getAttribute('name'), 'receipt_1');
+        await page.locator('[name=receipt_26]').check();
+        assert.deepEqual(Object.fromEntries(await page.locator('#receipts')
+            .evaluate(form => [...new FormData(form).entries()])), { receipt_1: 'on', receipt_26: 'on' });
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        await page.locator('[name=receipt_26]').uncheck();
+        assert.deepEqual(await page.evaluate(() => JSON.parse(sessionStorage.getItem('bluemoon-receipt-selection'))), ['1']);
+    } finally {
+        await page.close();
+        server.closeAllConnections();
+        await new Promise(resolve => server.close(resolve));
+    }
 }
 
 async function checkAlertDuringDraft(browser, page, channel) {
@@ -481,6 +535,13 @@ async function check(browser, channel, i) {
         if (route === '/community' || role === 'resident' && ['/apartments', '/residents', '/collection', '/debts', '/billing', '/transfers'].includes(route)) {
             assert.equal(await page.locator('.tabs [aria-current=page]').count(), 1, route);
         }
+        await assertTargets(page, 24, 24, `${channel} ${role} ${route} desktop targets`);
+        if (route === '/payments' || route === '/residents') {
+            await page.setViewportSize({ width: 390, height: 800 });
+            await assertTargets(page, 24, 40, `${channel} ${role} ${route} mobile targets`);
+            assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), route);
+            await page.setViewportSize({ width: 1080, height: 700 });
+        }
         if (['/dashboard', '/community', '/late-fees', '/reports', '/charges', '/collection', '/bank'].includes(route)) {
             const file = path.join(output, `${channel}-${role}-${route.slice(1)}`);
             await page.screenshot({ path: file + '.png' });
@@ -507,6 +568,7 @@ async function check(browser, channel, i) {
         const browser = await chromium.launch({ channel });
         try {
             await checkPagination(browser);
+            await checkReceiptSelection(browser);
             const guest = await browser.newContext({ ignoreHTTPSErrors: true });
             assert.equal((await guest.request.get(origin + '/login')).status(), 401);
             await guest.close();

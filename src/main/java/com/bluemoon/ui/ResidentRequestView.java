@@ -3,6 +3,7 @@ package com.bluemoon.ui;
 import com.bluemoon.model.Domain.Apartment;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.ResidentRequest;
+import com.bluemoon.model.Domain.ResidentRequestEvent;
 import com.bluemoon.model.Domain.ResidentRequestInput;
 import com.bluemoon.model.Domain.RequestCategory;
 import com.bluemoon.model.Domain.RequestStatus;
@@ -143,6 +144,8 @@ final class ResidentRequestView extends VBox {
         });
     }
 
+    private record EditorData(List<Apartment> apartments, List<ResidentRequestEvent> events) {}
+
     private void edit(ResidentRequest current) {
         var scene = getScene();
         if (busy.get() || scene == null || scene.getWindow() == null
@@ -150,20 +153,21 @@ final class ResidentRequestView extends VBox {
         var owner = scene.getWindow();
         busy.set(true);
         actionStatus.setText("Đang tải danh sách căn hộ…");
-        Ui.runInBackground(() -> services.apartments().list(user).stream()
+        Ui.runInBackground(() -> new EditorData(services.apartments().list(user).stream()
                 .filter(apartment -> apartment.active()
                         || current != null && apartment.id().equals(current.apartmentId()))
-                .toList(), apartments -> {
+                .toList(), current == null ? List.of() : services.residentRequests().events(user).stream()
+                .filter(event -> event.requestId() == current.id()).toList()), data -> {
             actionStatus.setText("");
             busy.set(false);
             if (getScene() != scene || !owner.isShowing()) return;
-            if (apartments.isEmpty()) {
+            if (data.apartments().isEmpty()) {
                 Ui.info("Chưa có căn hộ hoạt động", user.role() == Role.RESIDENT
                         ? "Liên hệ Ban quản trị để kiểm tra căn hộ được liên kết với tài khoản."
                         : "Thêm hoặc kích hoạt căn hộ trước khi tiếp nhận yêu cầu.");
                 return;
             }
-            showEditor(current, apartments);
+            showEditor(current, data.apartments(), data.events());
         }, failure -> {
             actionStatus.setText("");
             busy.set(false);
@@ -172,6 +176,21 @@ final class ResidentRequestView extends VBox {
     }
 
     private void showDetails(ResidentRequest request) {
+        if (busy.get()) return;
+        busy.set(true);
+        Ui.runInBackground(() -> services.residentRequests().events(user).stream()
+                .filter(event -> event.requestId() == request.id()).toList(), events -> {
+            busy.set(false);
+            if (getScene() != null && getScene().getWindow() != null && getScene().getWindow().isShowing()) {
+                showDetails(request, events);
+            }
+        }, failure -> {
+            busy.set(false);
+            Ui.error("Không tải được lịch sử xử lý yêu cầu", failure);
+        });
+    }
+
+    private void showDetails(ResidentRequest request, List<ResidentRequestEvent> events) {
         TextArea description = new TextArea(request.description());
         description.setEditable(false);
         description.setWrapText(true);
@@ -196,6 +215,12 @@ final class ResidentRequestView extends VBox {
         addRow(form, 4, "Trạng thái", new Label(statusName(request.status())));
         addRow(form, 5, "Phản hồi của Ban quản trị", response);
         addRow(form, 6, "Cập nhật gần nhất", new Label(dateTime(request.updatedAt())));
+        TextArea history = new TextArea(historyText(events));
+        history.setEditable(false);
+        history.setWrapText(true);
+        history.setPrefRowCount(3);
+        history.getStyleClass().add("bm-input");
+        addRow(form, 7, "Lịch sử xử lý", history);
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.setTitle("Chi tiết yêu cầu");
         dialog.setHeaderText("Yêu cầu đã gửi ngày " + dateTime(request.createdAt()));
@@ -206,7 +231,7 @@ final class ResidentRequestView extends VBox {
         dialog.showAndWait();
     }
 
-    private void showEditor(ResidentRequest current, List<Apartment> apartments) {
+    private void showEditor(ResidentRequest current, List<Apartment> apartments, List<ResidentRequestEvent> events) {
         Dialog<ButtonType> dialog = new Dialog<>();
         boolean resident = user.role() == Role.RESIDENT;
         dialog.setTitle(resident ? "Gửi yêu cầu" : current == null ? "Tiếp nhận yêu cầu" : "Cập nhật yêu cầu");
@@ -258,6 +283,11 @@ final class ResidentRequestView extends VBox {
         handlingNote.setWrapText(true);
         handlingNote.setPrefRowCount(2);
         handlingNote.getStyleClass().add("bm-input");
+        TextArea reopenReason = new TextArea();
+        reopenReason.setPromptText("Bắt buộc khi chuyển yêu cầu đã hoàn tất sang trạng thái khác");
+        reopenReason.setWrapText(true);
+        reopenReason.setPrefRowCount(2);
+        reopenReason.getStyleClass().add("bm-input");
         if (current == null) {
             category.setValue(RequestCategory.MAINTENANCE);
             status.setValue(RequestStatus.RECEIVED);
@@ -280,13 +310,23 @@ final class ResidentRequestView extends VBox {
         addRow(form, 2, "Nhóm yêu cầu", category);
         addRow(form, 3, "Tiêu đề", subject);
         addRow(form, 4, "Mô tả", description);
+        int row = 5;
         if (!resident) {
-            addRow(form, 5, "Trạng thái", status);
-            addRow(form, 6, "Phản hồi cho cư dân", handlingNote);
+            addRow(form, row++, "Trạng thái", status);
+            addRow(form, row++, "Phản hồi cho cư dân", handlingNote);
+            if (current != null) {
+                addRow(form, row++, "Lý do mở lại", reopenReason);
+                TextArea history = new TextArea(historyText(events));
+                history.setEditable(false);
+                history.setWrapText(true);
+                history.setPrefRowCount(3);
+                history.getStyleClass().add("bm-input");
+                addRow(form, row++, "Lịch sử xử lý", history);
+            }
         }
         Label error = Ui.label("", "inline-error");
         error.setWrapText(true);
-        form.add(error, 0, resident ? 5 : 7, 2, 1);
+        form.add(error, 0, row, 2, 1);
         dialog.getDialogPane().setContent(form);
         dialog.getDialogPane().setMinWidth(560);
         Button saveButton = (Button) dialog.getDialogPane().lookupButton(save);
@@ -299,7 +339,7 @@ final class ResidentRequestView extends VBox {
                     current == null ? 0 : current.revision());
             error.setText("");
             Ui.submitInBackground(dialog, save, "Đang lưu yêu cầu…", () -> {
-                services.residentRequests().save(user, input);
+                services.residentRequests().save(user, input, reopenReason.getText());
                 return null;
             }, ignored -> {}, failure -> {
                 if (failure instanceof IllegalArgumentException) error.setText(failure.getMessage());
@@ -327,6 +367,18 @@ final class ResidentRequestView extends VBox {
             case NOISE -> "Tiếng ồn";
             case OTHER -> "Khác";
         };
+    }
+
+    private static String historyText(List<ResidentRequestEvent> events) {
+        if (events.isEmpty()) return "Chưa có lịch sử chuyển trạng thái.";
+        var lines = new java.util.ArrayList<String>();
+        for (var event : events) {
+            String change = event.fromStatus() == null ? "Tiếp nhận " + statusName(event.toStatus())
+                    : statusName(event.fromStatus()) + " → " + statusName(event.toStatus());
+            lines.add(change + " · " + event.actor() + " · " + dateTime(event.createdAt())
+                    + (event.reason() == null || event.reason().isBlank() ? "" : " · Lý do: " + event.reason()));
+        }
+        return String.join("\n", lines);
     }
 
     private static String statusName(RequestStatus status) {

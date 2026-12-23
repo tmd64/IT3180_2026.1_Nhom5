@@ -1,3 +1,16 @@
+CREATE TABLE IF NOT EXISTS resident_request_events (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    request_id BIGINT NOT NULL,
+    from_status ENUM('RECEIVED', 'IN_PROGRESS', 'RESOLVED') NULL,
+    to_status ENUM('RECEIVED', 'IN_PROGRESS', 'RESOLVED') NOT NULL,
+    actor_id BIGINT NOT NULL,
+    reason VARCHAR(500) NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY ix_request_event_request (request_id, id),
+    CONSTRAINT fk_request_event_request FOREIGN KEY (request_id) REFERENCES resident_requests(id) ON DELETE CASCADE,
+    CONSTRAINT fk_request_event_actor FOREIGN KEY (actor_id) REFERENCES app_users(id) ON DELETE RESTRICT
+);
+
 CREATE TABLE IF NOT EXISTS maintenance_ratings (
     request_id BIGINT NOT NULL PRIMARY KEY,
     rated_by BIGINT NOT NULL,

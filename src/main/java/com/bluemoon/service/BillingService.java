@@ -23,6 +23,13 @@ public final class BillingService {
         return user.apartmentId() == null ? List.of() : repository.listBillingPeriods(user.apartmentId());
     }
 
+    public String closeWarning(AppUser user, BillingPeriod period, boolean year) throws SQLException {
+        AccessRules.requireRole(user, Role.ACCOUNTANT);
+        int count = repository.pendingReconciliation(period, year);
+        return count == 0 ? "" : (year ? "Cả năm" : "Tháng này") + " có " + count
+                + " dòng sao kê hoặc báo chuyển khoản chờ xác minh. Hãy đối chiếu trước khi chốt sổ.";
+    }
+
     public void changeLock(AppUser user, BillingPeriod period, boolean close, boolean year, String reason) throws SQLException {
         AccessRules.requireRole(user, close ? Role.ACCOUNTANT : Role.ADMIN);
         if (period == null || (year && !close)) throw new IllegalArgumentException("Chọn một kỳ thu hợp lệ.");

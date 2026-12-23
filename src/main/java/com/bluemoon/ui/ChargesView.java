@@ -95,7 +95,7 @@ final class ChargesView extends VBox {
         if (paymentPage) {
             search.setPromptText("Tìm khoản thu");
             if (user.role() == Role.RESIDENT) {
-                description = "Chọn khoản còn nợ để xem mã QR hoặc báo chuyển khoản.";
+                description = "Chọn khoản còn nợ trong kỳ đang mở. Kỳ đã chốt sổ cần liên hệ Ban quản trị.";
             } else {
                 description = "Tìm các khoản còn nợ và ghi nhận phiếu thu.";
             }
@@ -150,7 +150,7 @@ final class ChargesView extends VBox {
                 setTooltip(null);
                 if (empty || charge == null) return;
                 String name = charge.feeName();
-                String calculation = formula(charge);
+                String calculation = charge.closed() ? ResidentNotice.CLOSED_PERIOD : formula(charge);
                 setGraphic(new VBox(Ui.label(name, "bm-table-identity"), Ui.label(calculation, "bm-table-detail")));
                 setTooltip(new Tooltip(name + "\n" + calculation));
             }
@@ -198,9 +198,15 @@ final class ChargesView extends VBox {
                     () -> services.collections().paymentsForCharge(user, charge.id()),
                     items -> showPaymentDetails(charge, items))));
         }
+        if (charge.closed()) return menu;
         if (charge.balance().signum() > 0 && user.role() == Role.RESIDENT) {
-            menu.getItems().add(action("Chuyển khoản", () -> TransferView.submit(
-                    getScene().getWindow(), services.transfers(), user, charge)));
+            menu.getItems().add(action("Chuyển khoản", () -> loadForAction("Không tải được dư nợ",
+                    () -> services.collections().chargesForApartment(user, charge.periodId(), charge.apartmentId()),
+                    items -> items.stream().filter(current -> current.id() == charge.id() && current.balance().signum() > 0)
+                            .findFirst().ifPresentOrElse(current -> {
+                                if (current.closed()) Ui.info("Kỳ đã chốt sổ", ResidentNotice.CLOSED_PERIOD);
+                                else TransferView.submit(getScene().getWindow(), services.transfers(), user, current);
+                            }, this::refresh))));
         } else if (charge.balance().signum() > 0 && user.role() == Role.ACCOUNTANT) {
             menu.getItems().add(action("Ghi nhận thanh toán", () -> recordPayment(charge)));
         }
@@ -311,8 +317,9 @@ final class ChargesView extends VBox {
         Label bank = Ui.label(FeeNoticePrinter.bankInformation(), "muted");
         Label transfer = Ui.label(ResidentNotice.TRANSFER_GUIDANCE, "muted");
         transfer.setWrapText(true);
-        VBox content = new VBox(12, title, due, profile, statement.inDialog(240), totals, bank, transfer,
-                Ui.label("Có thể nộp tại Văn phòng Ban quản trị (Tầng 1).", "muted"));
+        VBox content = new VBox(12, title, due, profile, statement.inDialog(240), totals);
+        if (items.isEmpty() || items.getFirst().closed()) content.getChildren().add(Ui.label(ResidentNotice.CLOSED_PERIOD, "muted"));
+        else content.getChildren().addAll(bank, transfer, Ui.label("Có thể nộp tại Văn phòng Ban quản trị (Tầng 1).", "muted"));
         content.setPadding(new Insets(8, 0, 2, 0));
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
         alert.setTitle("Bảng kê căn hộ");
@@ -421,7 +428,12 @@ final class ChargesView extends VBox {
         });
         method.getStyleClass().add("bm-input");
         var reference = Ui.textField("Mã giao dịch");
+        var references = new java.util.EnumMap<PaymentMethod, String>(PaymentMethod.class);
         reference.setText("BM-" + java.util.UUID.randomUUID());
+        method.valueProperty().addListener((observable, before, selected) -> {
+            if (before != null) references.put(before, reference.getText());
+            reference.setText(references.getOrDefault(selected, ""));
+        });
         var note = Ui.textField("Ghi chú (không bắt buộc)");
         GridPane form = new GridPane();
         form.setHgap(14);
@@ -445,6 +457,7 @@ final class ChargesView extends VBox {
             try {
                 received = Ui.parseVnd(amount.getText());
                 BillingRules.validatePayment(received, charge.balance());
+                BillingRules.paymentReference(method.getValue(), reference.getText());
             } catch (IllegalArgumentException exception) {
                 Ui.error("Không ghi nhận được thanh toán", exception);
                 return;

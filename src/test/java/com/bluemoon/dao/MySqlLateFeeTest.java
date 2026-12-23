@@ -144,6 +144,11 @@ class MySqlLateFeeTest {
             assertThrows(IllegalStateException.class, () -> fees.post(accountant, 1, updated.token()));
             fees.enable(admin, 1, "2", "3.65", start, "QĐ 2");
             assertThrows(IllegalStateException.class, () -> fees.post(accountant, 1, updated.token()));
+            var notices = new ResidentNoticeRepository(db);
+            sql.executeUpdate("INSERT INTO app_users(username,password_hash,display_name,role,apartment_id,email) VALUES ('r','unused','QA','RESIDENT',1,'qa@example.test')");
+            var apartments = java.util.Set.of(1L);
+            notices.queueFeeEmails(2, apartments, today, 2, true);
+            var original = notices.list(1L).stream().filter(n -> n.periodId() == 2).findFirst().orElseThrow();
             String token = fees.review(accountant).previews().getFirst().token();
             try (var pool = Executors.newFixedThreadPool(2)) {
                 Callable<Integer> submit = () -> {
@@ -164,6 +169,17 @@ class MySqlLateFeeTest {
             assertEquals(new BigDecimal("1000780"), report.due());
             assertEquals(new BigDecimal("250000"), report.cashReceived());
             long posted = result.history().getFirst().posted();
+            notices.queueFeeEmails(2, apartments, today, 2, true);
+            var inbox = notices.list(1L).stream().filter(n -> n.periodId() == 2).toList();
+            assertEquals(2, inbox.size());
+            assertEquals(original, inbox.getLast());
+            var adjustment = inbox.getFirst();
+            assertNotEquals(original.kind(), adjustment.kind(), "The inbox must identify the adjustment without opening the snapshot");
+            assertEquals(new BigDecimal("1000780"), adjustment.amount());
+            assertTrue(adjustment.body().contains("BM" + posted) && adjustment.body().contains("+780 VND")
+                    && adjustment.body().contains("1.000.780 VND"));
+            assertEquals(2, notices.emailHistory().size());
+            assertEquals(adjustment.body(), notices.emailHistory().getFirst().body());
             ledger.recordPayment(posted, new BigDecimal("780"), "A", today, PaymentMethod.CASH, "p2", null, 2, null);
             var paid = new MonthlyFinanceReportService(ledger, new ExpenseRepository(db)).report(admin, month);
             assertEquals(new BigDecimal("250780"), paid.cashReceived());

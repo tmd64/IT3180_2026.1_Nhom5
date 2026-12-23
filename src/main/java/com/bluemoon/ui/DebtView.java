@@ -105,8 +105,8 @@ final class DebtView extends VBox {
         balance.getStyleClass().add("balance");
         table.getColumns().add(balance);
         table.getColumns().add(Ui.chargeStatusColumn(HouseholdDebt::status));
-        var credit = Ui.<HouseholdDebt>moneyColumn("Số dư nộp trước", HouseholdDebt::creditBalance);
-        credit.setMinWidth(140);
+        var credit = Ui.<HouseholdDebt>moneyColumn("Dư hiện tại của căn", HouseholdDebt::creditBalance);
+        credit.setMinWidth(150);
         table.getColumns().add(credit);
         table.getColumns().add(Ui.dateColumn("Ngày thu cuối", 112, 155,
                 row -> row.lastPaidAt() == null ? null : row.lastPaidAt().toLocalDate()));
@@ -200,7 +200,7 @@ final class DebtView extends VBox {
         DateTimeFormatter date = DateTimeFormatter.ofPattern("dd/MM/yyyy");
         MonthlyReportExporter.replaceFile(target, temporary -> CsvExporter.write(temporary,
                 List.of("Kỳ thu", "Căn hộ", "Người liên hệ", "Hạn thanh toán", "Phải thu (đ)",
-                        "Đã thanh toán (đ)", "Còn nợ (đ)", "Số dư nộp trước (đ)", "Trạng thái"),
+                        "Đã thanh toán (đ)", "Còn nợ (đ)", "Dư hiện tại của căn (không cộng theo kỳ) (đ)", "Trạng thái"),
                 rows.stream().map(row -> List.of(row.period(), row.apartmentCode(), row.householdName(),
                         row.dueDate().format(date), row.totalDue().toPlainString(), row.paid().toPlainString(),
                         row.balance().toPlainString(), row.creditBalance().toPlainString(), status(row.status()))).toList()));

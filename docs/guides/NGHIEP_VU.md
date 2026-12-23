@@ -32,21 +32,21 @@ Tầng nghiệp vụ kiểm tra quyền và hiệu lực của phiên đăng nh�
 
 | Nhóm | Trường và quy tắc chính |
 |---|---|
-| Căn hộ/hộ | Mã căn gồm một chữ cái và 3-4 chữ số, như A101 hoặc P1002; tầng lấy từ phần số trước hai chữ số cuối, trong khoảng 1-30. Mã căn và mã hộ khẩu duy nhất, mã hộ có dạng `HK-...`. Diện tích dương, tối đa hai chữ số thập phân; ngày nhận nhà không ở tương lai. Có tình trạng đang ở/trống/cho thuê và cờ tính phí cho các kỳ mới. |
-| Nhân khẩu | Họ tên 2-50 ký tự chữ và khoảng trắng; ngày sinh trước hôm nay; ngày chuyển đến không trước ngày sinh và không ở tương lai. Người từ 14 tuổi cần CCCD/CMND 9 hoặc 12 chữ số. Số giấy tờ duy nhất trong danh sách nhân khẩu hiện hành. Nhân khẩu đầu tiên là chủ hộ. Khi đổi chủ hộ cùng căn hộ, chủ hộ cũ chuyển sang quan hệ Khác sau khi xác nhận. Khi chủ hộ chuyển đi, chọn người thay nếu còn nhân khẩu. Ngày chuyển đi từ ngày chuyển đến đến hôm nay và hồ sơ cũ giữ nguyên quan hệ cùng lịch sử cư trú. |
+| Căn hộ/hộ | Mã căn gồm một chữ cái và 3-4 chữ số, như A101 hoặc P1002; tầng lấy từ phần số trước hai chữ số cuối, trong khoảng 1-30. Mã căn và mã hộ khẩu duy nhất, mã hộ có dạng `HK-...`. Diện tích dương, tối đa hai chữ số thập phân; ngày nhận nhà không ở tương lai. Có tình trạng đang ở/trống/cho thuê và cờ tính phí cho các kỳ mới. Số liên hệ của căn nhận số di động 10 chữ số hoặc máy bàn có mã vùng 02 kèm máy lẻ tối đa 6 chữ số. |
+| Nhân khẩu | Họ tên 2-50 ký tự chữ và khoảng trắng; ngày sinh trước hôm nay; ngày chuyển đến không trước ngày sinh và không ở tương lai. Người từ 14 tuổi cần CCCD/CMND 9 hoặc 12 chữ số. Số giấy tờ duy nhất trong danh sách nhân khẩu hiện hành. Nhân khẩu đầu tiên là chủ hộ. Khi đổi chủ hộ cùng căn hộ, chủ hộ cũ chuyển sang quan hệ Khác sau khi xác nhận. Khi chủ hộ chuyển đi, chọn người thay nếu còn nhân khẩu. Ngày chuyển đi từ ngày chuyển đến đến hôm nay và hồ sơ cũ giữ nguyên quan hệ cùng lịch sử cư trú. Khi lưu chủ hộ, quản trị viên chọn có cập nhật tên người liên hệ của căn theo chủ hộ mới hay giữ tên hiện tại. |
 | Phương tiện | Lưu căn hộ, loại xe, biển số, ngày bắt đầu và ngày ngừng. Một biển số chỉ được đăng ký lại từ ngày ngừng của lần trước. Giữ lịch sử để phát hành đúng kỳ kể cả khi lập kỳ muộn. |
 | Hóa đơn tiện ích | Một hóa đơn cho mỗi căn/kỳ/loại điện, nước hoặc internet. Số tiền nguyên VND dương, tối đa 13 chữ số; có nhà cung cấp và mã đối chiếu tùy chọn. Trước khi phát hành thì sửa/xóa được; phát hành rồi thì bị chặn. |
-| Yêu cầu cư dân | Căn hộ, người báo, phân loại, tiêu đề, mô tả, trạng thái và ghi chú xử lý. Yêu cầu mới ở trạng thái Tiếp nhận; bản ghi lưu thời điểm tạo và lần cập nhật gần nhất. Chưa có bảng lưu riêng từng lần chuyển trạng thái. |
+| Yêu cầu cư dân | Căn hộ, người báo, phân loại, tiêu đề từ 3 ký tự, mô tả, trạng thái và ghi chú xử lý. Yêu cầu mới ở trạng thái Tiếp nhận. Mỗi lần chuyển trạng thái lưu riêng người thực hiện, thời điểm và lý do; mở lại yêu cầu đã hoàn tất bắt buộc nhập lý do. Đánh giá bảo trì vẫn được giữ khi yêu cầu mở lại. Trên web, khi máy chủ từ chối biểu mẫu, nội dung đã nhập được giữ lại và ô lỗi được đưa về tiêu điểm. |
 | Khoản thu | Mã duy nhất, tên, bắt buộc/tự nguyện, cách tính và trạng thái áp dụng. Khoản bắt buộc có lịch sử đơn giá không âm kèm ngày hiệu lực, không trùng ngày bắt đầu trong cùng loại phí. Đơn giá 0 được phép và tạo khoản 0 đồng ở kỳ phát hành sau. Khoản tự nguyện không có đơn giá bắt buộc. |
-| Kỳ thu | Tháng/năm duy nhất; ngày phát hành thuộc tháng của kỳ; hạn nộp cùng ngày hoặc sau ngày phát hành. |
+| Kỳ thu | Tháng/năm duy nhất; ngày phát hành thuộc tháng của kỳ; hạn nộp cùng ngày hoặc sau ngày phát hành. Kỳ đã chốt chặn thu mới, nhắc nợ và phát hành bổ sung; kế toán được cảnh báo giao dịch chờ chưa xác minh trước khi chốt. Quản trị viên mở lại kỳ kèm lý do và lịch sử lưu người thực hiện. |
 | Bảng kê | Lưu mã căn, tên hộ, cách tính, số lượng tính phí, đơn giá và số tiền tại thời điểm phát hành. Số đã thanh toán thay đổi khi thu tiền hoặc cấn trừ. |
-| Công nợ | Tổng hợp khoản phải thu, đã cấn trừ và còn nợ theo hộ trong kỳ; lọc được theo trạng thái và khoảng tầng. Diện tích, nhân khẩu và số dư nộp trước hiện ở đây là dữ liệu hiện tại, không phải snapshot lịch sử. |
+| Công nợ | Tổng hợp khoản phải thu, đã cấn trừ và còn nợ theo hộ trong kỳ; lọc được theo trạng thái và khoảng tầng. Dư nộp trước là số hiện tại của căn, lặp lại trên từng kỳ và không cộng theo kỳ; bảng dư nộp trước hiển thị và xuất CSV mỗi căn một dòng. Lọc nhiều kỳ vẫn trả số dư hiện tại của căn. Diện tích, nhân khẩu và số dư nộp trước là dữ liệu hiện tại, không phải snapshot lịch sử. |
 | Giao dịch | Người nộp 1-50 ký tự, ngày thu không ở tương lai, số tiền nguyên VND dương, hình thức tiền mặt/chuyển khoản, mã giao dịch bắt buộc tối đa 120 ký tự, ghi chú tối đa 500 ký tự và người ghi nhận. |
 | Đóng góp | Mỗi đợt có mã, tên, ngày bắt đầu và kết thúc (tính cả hai ngày). Phiếu thu chỉ ghi số tiền nguyên VND dương, cho căn hộ đang hoạt động, với ngày thực nhận trong đợt và không ở tương lai. Hộ không đóng thì không có phiếu; không tạo khoản phải thu. |
-| CSV | Xuất các dòng đang hiện trên bảng. Tệp UTF-8 có BOM và dòng `sep=,` để Excel mở đúng; số tiền để dạng số, không kèm ký hiệu tiền. Ghi đè thì có xác nhận trước. |
+| CSV | Trên web, danh sách phân trang từ SQL; nút tải CSV và in lấy toàn bộ dòng khớp bộ lọc, không chỉ trang đang hiện. Tệp UTF-8 có BOM và dòng `sep=,` để Excel mở đúng; số tiền để dạng số, không kèm ký hiệu tiền. Ghi đè thì có xác nhận trước. |
 | Tài khoản | Tên tài khoản nội bộ 3-64 ký tự, tên hiển thị 2-120 ký tự. Tài khoản mới cần email hoặc số điện thoại duy nhất để đăng nhập. Email chuẩn hóa chữ thường, số điện thoại Việt Nam chuẩn hóa về dạng 10 số. Mật khẩu ít nhất 8 ký tự, tối đa 72 byte UTF-8 và được băm bằng BCrypt. Đổi mật khẩu yêu cầu mật khẩu hiện tại và mật khẩu mới khác mật khẩu cũ. Cấp lại mật khẩu yêu cầu quản trị viên xác minh danh tính người dùng, nhập lại mật khẩu quản trị và xác nhận mật khẩu mới cho tài khoản khác đang hoạt động. |
 
-Người liên hệ được quản lý trong hồ sơ căn hộ (`apartments.household_name`). Chủ hộ là nhân khẩu có quan hệ `HEAD`. Đổi chủ hộ trong hồ sơ cư dân giữ nguyên tên và số điện thoại liên hệ. Bảng kê, công nợ và lịch sử thu dùng mã căn và tên người liên hệ đã lưu khi phát hành, hoặc dùng hồ sơ hiện tại với chứng từ cũ chưa có thông tin này.
+Người liên hệ được quản lý trong hồ sơ căn hộ (`apartments.household_name`). Chủ hộ là nhân khẩu có quan hệ `HEAD`. Hai khái niệm hiển thị riêng: chủ hộ là quan hệ của một nhân khẩu, người liên hệ là đầu mối của căn hộ. Đổi chủ hộ mặc định giữ nguyên tên người liên hệ; quản trị viên có thể chọn cập nhật tên người liên hệ theo chủ hộ mới khi lưu. Bảng kê, công nợ và lịch sử thu dùng mã căn và tên người liên hệ đã lưu khi phát hành, hoặc dùng hồ sơ hiện tại với chứng từ cũ chưa có thông tin này. Phiếu thu cũ không bị viết lại khi đổi người liên hệ.
 
 ## Tính phí
 
@@ -55,7 +55,7 @@ Người liên hệ được quản lý trong hồ sơ căn hộ (`apartments.ho
 | Cách tính | Số tiền |
 |---|---|
 | Theo diện tích (`PER_M2`) | Diện tích × đơn giá |
-| Theo nhân khẩu (`PER_RESIDENT`) | Số nhân khẩu chưa chuyển đi tại lần phát hành × đơn giá |
+| Theo nhân khẩu (`PER_RESIDENT`) | Số nhân khẩu chưa chuyển đi tại lần phát hành × đơn giá. Mốc là thời điểm phát hành, tính cả người đang tạm vắng; phát hành lại kỳ cũ dùng số hiện tại. Bản xem trước và bước xác nhận hiển thị mốc cùng tổng số nhân khẩu được tính phí. |
 | Theo xe máy/ô tô (`PER_MOTORCYCLE`, `PER_CAR`) | Tổng số ngày gửi của từng xe cùng loại trong căn × đơn giá tháng cho một xe ÷ số ngày lịch của tháng thu. Tính ngày bắt đầu, loại trừ ngày ngừng. |
 | Theo căn (`FIXED`) | Đơn giá cố định |
 | Theo hóa đơn (`EXTERNAL_BILL`) | Số tiền nhập trên hóa đơn nhà cung cấp của căn/kỳ |
@@ -104,7 +104,7 @@ Cách tính, số lượng, đơn giá, số tiền, mã căn và tên hộ củ
 
 1. Đăng nhập bằng tài khoản kế toán, chọn một khoản còn nợ trong Bảng kê phải thu.
 2. Nhập người nộp, ngày thu, số tiền nhận, hình thức và thông tin đối chiếu.
-3. Số cấn vào khoản thu bằng `min(số tiền nhận, số còn nợ)`. Khi nhập số tiền vượt dư nợ, kế toán xác nhận số tiền cấn và số dư nộp trước trước khi lưu. Nếu dư nợ đã thay đổi, mở lại phiếu để kiểm tra số mới.
+3. Số cấn vào khoản thu bằng `min(số tiền nhận, số còn nợ)`. Khi nhập số tiền vượt dư nợ, kế toán xác nhận số tiền cấn và số dư nộp trước trước khi lưu. Nếu dư nợ đã thay đổi, hệ thống từ chối lưu, yêu cầu tải lại số mới rồi mới xác nhận.
 4. Một khoản thu nhiều lần được. Khoản đã đủ tiền không nhận thêm phiếu; chưa có màn hình nộp trước độc lập.
 5. Số đã thanh toán của khoản gồm phần cấn từ phiếu thu và phần cấn từ số dư. Khoản có số tiền dương có trạng thái Chưa thu, Thu một phần hoặc Đã thanh toán. Khoản 0 đồng hiển thị Không phát sinh.
 6. Số dư tự động được dùng khi phát hành kỳ có tháng/năm sau kỳ nguồn của phiếu thu. Thứ tự xử lý theo danh sách khoản và bản ghi số dư; số dư phát sinh sau không phân bổ ngược vào kỳ đã phát hành.
@@ -113,17 +113,17 @@ Cách tính, số lượng, đơn giá, số tiền, mã căn và tên hộ củ
 
 Ví dụ A102 có phí dịch vụ 525.000 đồng, kế toán nhận 600.000 đồng: cấn 525.000 đồng, lưu dư 75.000 đồng. Phần dư không tự thanh toán khoản phí quản lý cùng kỳ; nó được dùng khi phát hành kỳ sau theo điều kiện trên.
 
-**Chống ghi trùng (R-02)**. Mỗi phiếu thu phí cần mã giao dịch. Với chuyển khoản, kế toán dùng mã ngân hàng để đối chiếu. Khi thử lại, giữ nguyên mã. MySQL có khóa duy nhất riêng cho phiếu thu, đóng góp chuyển khoản và giao dịch sao kê sau khi chuẩn hóa mã. Ứng dụng còn kiểm tra trùng giữa phiếu thu và đóng góp. Hai mã khác nhau vẫn có thể được ghi thành hai giao dịch.
+**Chống ghi trùng (R-02)**. Mỗi phiếu thu phí cần mã giao dịch. Với chuyển khoản trực tiếp, kế toán phải nhập mã ngân hàng thực; mã tạm nội bộ `BM-UUID` không được lưu thành phiếu chuyển khoản. Khi thử lại, giữ nguyên mã. MySQL có khóa duy nhất riêng cho phiếu thu, đóng góp chuyển khoản và giao dịch sao kê sau khi chuẩn hóa mã. Ứng dụng còn kiểm tra trùng giữa phiếu thu và đóng góp. Hai mã khác nhau vẫn có thể được ghi thành hai giao dịch sau khi kế toán xác minh.
 
 ### Đối soát sao kê ngân hàng
 
 Mã giao dịch ngân hàng nhận diện một lần chuyển tiền. Mã `BM` nhận diện khoản phải thu. Một khoản có thể được thanh toán nhiều lần, nên chỉ trùng `BM` chưa đủ để kết luận hai giao dịch là một.
 
-1. **Dòng đã nhập.** Hệ thống so ngày, số tiền, người chuyển và nội dung với dữ liệu lưu theo mã giao dịch. Nếu có khác biệt, toàn bộ lần nhập bị hủy. Nếu giống nhau, dòng đang chờ có thể được ghép lại với phiếu hiện có.
+1. **Dòng đã nhập.** Hệ thống so ngày, số tiền, người chuyển và nội dung với dữ liệu lưu theo mã giao dịch. Nếu có khác biệt, lần nhập bị từ chối theo từng dòng kèm lỗi trước khi ghi và không lưu phần nào. Dòng trùng một phiếu chuyển khoản cùng ngày, số tiền, người chuyển và nội dung được đưa vào danh sách chờ kế toán xác minh thay vì tự ghi phiếu thứ hai.
 2. **Đã có phiếu cùng mã.** Tự ghép khi phiếu chuyển khoản chưa hủy, chưa liên kết với dòng khác, khớp số tiền và ngày hạch toán, kỳ còn mở. Nếu có báo chuyển khoản liên quan, ngày báo cũng phải khớp. Mã `BM` có thể vắng mặt nhưng không được mâu thuẫn. Cùng mã nhưng khác ngày không thuộc quy tắc gợi ý lệch ngày ở bước 3.
 3. **Đã xác nhận bằng mã khác.** Dùng mã `BM` và số tiền để tìm phiếu. Ngày hạch toán phải nằm trong khoảng ±3 ngày của cả ngày báo và ngày thu. Hệ thống chỉ gợi ý khi một dòng khớp duy nhất một báo chuyển khoản và ngược lại. Kế toán duyệt liên kết, giữ nguyên số phiếu và dư nợ.
 4. **Báo chuyển khoản đang chờ.** Ưu tiên mã giao dịch, sau đó xét mã `BM`. Ngày và số tiền phải trùng. Khi kế toán xác nhận gợi ý duy nhất, hệ thống ghi một phiếu và liên kết cả hai bản ghi.
-5. **Chưa có chứng từ liên quan.** Dòng có một mã `BM` hợp lệ và số tiền không vượt dư nợ có thể được ghi thu tự động. Đóng góp có sổ riêng và được ghép theo mã, ngày, số tiền.
+5. **Chưa có chứng từ liên quan.** Dòng có một mã `BM` hợp lệ, số tiền không vượt dư nợ và không trùng giao dịch nội bộ đã có mới được ghi thu tự động. Chuyển khoản trực tiếp phải nhập mã ngân hàng thực, không dùng mã tạm `BM-UUID` nội bộ. Đóng góp có sổ riêng và được ghép theo mã, ngày, số tiền.
 
 Chênh lệch tháng bằng tổng tiền vào trên sao kê đã nhập trừ tổng chuyển khoản đã ghi nhận. Kiểm tra thêm từng ngoại lệ vì hai khoản chưa ghép có thể bù nhau về số tiền. Xem [thao tác trên desktop và web](../user-guide/USER_GUIDE.md#nhập-và-đối-chiếu-sao-kê).
 
@@ -131,11 +131,11 @@ Chênh lệch tháng bằng tổng tiền vào trên sao kê đã nhập trừ t
 
 Mặc định không tính lãi. Ban quản trị phải nhập văn bản phê duyệt, ngày áp dụng, số ngày ân hạn và lãi suất năm cho phí `SERVICE` tính theo m². Số ngày tính lãi bắt đầu từ ngày sau hạn nộp cộng thời gian ân hạn, sớm nhất là ngày áp dụng. Lãi đơn bằng `dư nợ gốc × lãi suất năm (%) × số ngày / 36.500`, làm tròn đến đồng. Ví dụ dư nợ 750.000 đồng, lãi suất 3,65% và 10 ngày tính lãi cho kết quả 750 đồng.
 
-Kế toán có thể duyệt từng khoản hoặc miễn kèm lý do. Khi quản trị viên bật riêng tùy chọn tự ghi, quá trình phát hành kỳ tháng hiện tại trong hạn sẽ tính trên số dư sau khi giao dịch thu đang xử lý hoàn tất. Khoản lãi chỉ ghi vào kỳ mở của cùng căn và hộ có phí dịch vụ tương ứng. Mỗi khoản gốc chỉ có một quyết định. Nếu phát hành lỗi, hệ thống hủy cả kỳ mới và các khoản lãi vừa tạo.
+Kế toán có thể duyệt từng khoản hoặc miễn kèm lý do. Khi quản trị viên bật riêng tùy chọn tự ghi, quá trình phát hành kỳ tháng hiện tại trong hạn sẽ tính trên số dư sau khi giao dịch thu đang xử lý hoàn tất. Khoản lãi chỉ ghi vào kỳ mở của cùng căn và hộ có phí dịch vụ tương ứng. Mỗi khoản gốc chỉ có một quyết định. Nếu phát hành lỗi, hệ thống hủy cả kỳ mới và các khoản lãi vừa tạo. Thông báo đã gửi trước khi có quyết định lãi được giữ nguyên; BlueMoon sinh thông báo điều chỉnh riêng từ quyết định, ghi rõ tiền lãi tăng thêm, tổng mới và mã khoản thu. Gửi lại thông báo cũ không tạo thêm thông báo trùng.
 
 ## Thông báo và nhắc nợ
 
-- Thông báo kỳ thu dùng số phải thu tại kỳ đã phát hành và được gửi một lần cho mỗi căn trong kỳ.
+- Thông báo kỳ thu dùng số phải thu tại kỳ đã phát hành và được gửi một lần cho mỗi căn trong kỳ. Kỳ đã chốt không phát sinh thêm nhắc nợ hay lời mời nộp tiền cho cư dân; cư dân thấy trạng thái khóa kỳ và liên hệ kế toán khi cần đối chiếu.
 - Nhắc nợ chỉ áp dụng cho dư nợ dương kể từ ngày sau hạn nộp, theo giờ Việt Nam. Dư nợ đã trừ các khoản thanh toán và cấn trừ số dư. Hệ thống lưu số tiền tại lúc gửi.
 - Gửi tay và gửi theo lịch dùng chung quy tắc một lần mỗi ngày cho mỗi căn và kỳ. Lịch từ 1 đến 30 ngày tính từ lần chạy gần nhất. Khi mở BlueMoon sau ngày dự kiến, hệ thống xét gửi cho các khoản còn quá hạn tại thời điểm đó.
 
@@ -155,10 +155,10 @@ Các bước và số liệu kiểm tra cụ thể nằm trong [hướng dẫn Q
 
 - **Phương tiện:** ban quản trị đăng ký hoặc ngừng đăng ký xe. Ban quản trị hoặc kế toán bật loại phí xe và đặt đơn giá trước khi đưa vào kỳ mới; không có mức khởi tạo sẵn.
 - **Tiện ích:** kế toán nhập hóa đơn trước khi phát hành. Mỗi căn/kỳ/loại dịch vụ có một hóa đơn; lưu lại cùng bộ khóa sẽ cập nhật số tiền thay vì tạo bản ghi thứ hai.
-- **Yêu cầu cư dân:** admin tiếp nhận, phân loại, cập nhật trạng thái và ghi chú; vẫn tra cứu được bản ghi đã hoàn tất.
-- **Biến động cư trú:** admin ghi người, trạng thái, khoảng ngày và lý do; chưa tác động tới công thức phí nhân khẩu.
+- **Yêu cầu cư dân:** admin tiếp nhận, phân loại, cập nhật trạng thái và ghi chú; vẫn tra cứu được bản ghi đã hoàn tất. Mở lại yêu cầu đã hoàn tất cần lý do và được lưu trong lịch sử xử lý; đánh giá cũ không biến mất.
+- **Biến động cư trú:** admin ghi người, trạng thái, khoảng ngày và lý do. Ngày bắt đầu không trước ngày sinh; cùng trạng thái không trùng hoặc chồng lấn thời gian; trạng thái khác nhau có thể cùng ngày. Biến động chưa tác động tới công thức phí nhân khẩu.
 - Kế toán tạo, dừng hoặc mở lại **đợt đóng góp** và ghi nhận tiền trong thời hạn của đợt. Ban quản trị xem và xuất sổ theo quỹ. Cư dân xem tổng và xuất CSV của hộ từ sau lần bàn giao gần nhất. Đóng góp không cộng vào công nợ bắt buộc.
-- **CSV:** xuất bảng kê, lịch sử thu, tiện ích hoặc đóng góp, giữ nguyên dữ liệu sau lọc. Mở bằng Excel hay trình đọc CSV thì kiểm tra lại mã hóa và nội dung.
+- **CSV:** xuất bảng kê, lịch sử thu, tiện ích hoặc đóng góp theo toàn bộ dữ liệu khớp bộ lọc. Mở bằng Excel hay trình đọc CSV thì kiểm tra lại mã hóa và nội dung.
 
 ## Điều kiện chấp nhận
 

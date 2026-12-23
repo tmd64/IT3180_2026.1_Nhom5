@@ -69,14 +69,24 @@ final class CommunityPages {
             String action = "";
             if (r.stars() != null) {
                 action = details("Chi tiết", "<p>" + text(r.subject()) + " · " + score + "</p><p>" + text(r.comment()) + "</p>");
-            } else if (v.user().role() == RESIDENT) {
+            } else if (v.user().role() == RESIDENT && r.status() == com.bluemoon.model.Domain.RequestStatus.RESOLVED) {
                 action = details("Đánh giá", secondary(v, "/rate", "Gửi đánh giá", hidden("request", r.requestId())
                         + select("stars", "Số sao", null, stars, true) + area("comment", "Nhận xét (tối đa 500 ký tự)", "", false)));
             }
-            rows.add(List.of(text(r.apartment()), "#" + r.requestId() + " · " + text(r.subject()), score, text(r.comment()), action));
+            rows.add(List.of(text(r.apartment()), "#" + r.requestId() + " · " + text(r.subject()),
+                    text(status(r.status())), score, text(r.comment()), action));
         }
-        return section("Bảo trì đã hoàn thành", "<p>Mỗi yêu cầu bảo trì đã hoàn thành được đánh giá một lần.</p>"
-                + table(List.of("Căn hộ", "Yêu cầu", "Điểm", "Nhận xét", "Thao tác"), rows));
+        return section("Bảo trì và đánh giá", "<p>Mỗi yêu cầu bảo trì đã hoàn thành được đánh giá một lần. "
+                + "Đánh giá đã gửi được giữ lại và hiển thị cùng trạng thái hiện tại khi yêu cầu được mở lại.</p>"
+                + table(List.of("Căn hộ", "Yêu cầu", "Trạng thái", "Điểm", "Nhận xét", "Thao tác"), rows));
+    }
+
+    private static String status(com.bluemoon.model.Domain.RequestStatus status) {
+        return switch (status) {
+            case RECEIVED -> "Mới tiếp nhận";
+            case IN_PROGRESS -> "Đang xử lý";
+            case RESOLVED -> "Đã hoàn tất";
+        };
     }
 
     private String guests(WebApp.View v) throws SQLException {

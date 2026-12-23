@@ -38,35 +38,35 @@ Quyền được kiểm tra ở tầng xử lý nghiệp vụ. Ẩn một mục 
 - Ban quản trị và kế toán tạo khoản thu, bật/tắt khoản thu và đặt đơn giá theo ngày hiệu lực.
 - Hệ thống tính được theo diện tích, nhân khẩu, phương tiện, mức cố định hoặc hóa đơn tiện ích.
 - Khi kế toán phát hành kỳ tháng, hệ thống chỉ tạo khoản thu, kể cả phí tiện ích, cho căn hộ đang hoạt động và đủ điều kiện. Mỗi tháng chỉ có một kỳ.
-- Kế toán chốt sổ theo tháng hoặc cả năm khi đủ 12 kỳ. Ban quản trị mở lại từng kỳ. Mỗi lần thay đổi phải lưu người thực hiện, thời điểm và lý do. Kỳ đã chốt từ chối ghi sổ hoặc điều chỉnh làm thay đổi số liệu kỳ đó.
+- Kế toán chốt sổ theo tháng hoặc cả năm khi đủ 12 kỳ, được cảnh báo các giao dịch chờ chưa xác minh trước khi chốt. Ban quản trị mở lại từng kỳ. Mỗi lần thay đổi phải lưu người thực hiện, thời điểm và lý do. Kỳ đã chốt từ chối ghi sổ, nhắc nợ và điều chỉnh làm thay đổi số liệu kỳ đó; cư dân thấy trạng thái khóa và không nhận lời mời nộp tiền cho kỳ đã chốt.
 - Bảng kê lưu cách tính, số lượng, đơn giá và số tiền tại lúc phát hành. Sửa hồ sơ sau đó không tính lại kỳ đã phát hành.
 
 ### Thanh toán và đối soát
 
-- Kế toán ghi nhận tiền mặt hoặc chuyển khoản cho từng khoản phải thu.
+- Kế toán ghi nhận tiền mặt hoặc chuyển khoản cho từng khoản phải thu. Chuyển khoản trực tiếp cần mã ngân hàng thực, không lưu mã tạm nội bộ. Xác nhận báo chuyển khoản hiển thị dư nợ mới nhất, số sẽ cấn và số dư; nếu dư nợ thay đổi trong lúc xử lý thì từ chối và yêu cầu tải lại.
 - Tiền nhận cấn vào khoản đang chọn; phần dư giữ lại cho căn hộ và có thể cấn vào kỳ phát hành sau.
 - Khi kế toán nhập lại các dòng sao kê giống hệt, số phiếu và tổng tiền thu giữ nguyên. Nếu một mã đã nhập có dữ liệu khác, hệ thống từ chối lần nhập đó.
-- Khi kế toán đã xác nhận chuyển khoản, dòng sao kê khớp mã, ngày và số tiền được gắn với phiếu hợp lệ chưa ghép trong kỳ mở. Thiếu mã `BM` trong nội dung vẫn cho phép ghép. Mã `BM` mâu thuẫn với phiếu ngăn tự động ghép.
+- Khi kế toán đã xác nhận chuyển khoản, dòng sao kê khớp mã, ngày và số tiền được gắn với phiếu hợp lệ chưa ghép trong kỳ mở. Thiếu mã `BM` trong nội dung vẫn cho phép ghép. Mã `BM` mâu thuẫn với phiếu ngăn tự động ghép. Nhập sao kê cùng giao dịch nội bộ đã ghi không tạo phiếu thứ hai; dòng nghi trùng được chuyển danh sách chờ xác minh thủ công.
 - Nếu mã sao kê khác mã đã xác nhận, kế toán có thể ghép với phiếu cũ khi mã `BM` và số tiền xác định duy nhất giao dịch, ngày hạch toán cách ngày báo và ngày thu tối đa 3 ngày. Báo chuyển khoản đang chờ cần khớp đúng ngày. [Quy tắc đối soát](../guides/NGHIEP_VU.md#đối-soát-sao-kê-ngân-hàng) mô tả từng trường hợp.
 - Kế toán có thể ghép dòng sao kê với đóng góp chuyển khoản đã ghi nhận khi khớp mã, ngày và số tiền. Ghép với phiếu hoặc đóng góp đã có phải giữ nguyên số tiền đã thu, số dư và công nợ.
 - Mỗi thông báo thu phí mới lưu các dòng chi tiết tại thời điểm gửi để hiển thị trong hộp thư và email. Thông báo cũ thiếu chi tiết chỉ hiển thị nội dung đã lưu.
-- Người dùng tra cứu bảng kê, công nợ, lịch sử thu, in thông báo và xuất CSV. Quản trị viên và kế toán in thông báo cả kỳ. Tải PDF nhiều biên lai chỉ thành công nếu người dùng được xem tất cả phiếu đã chọn.
+- Người dùng tra cứu bảng kê, công nợ, lịch sử thu, in thông báo và xuất CSV. Danh sách lịch sử thu trên web phân trang từ SQL 25 dòng mỗi trang kèm tổng số kết quả; lựa chọn biên lai được giữ khi chuyển trang; CSV và in lấy toàn bộ phiếu khớp bộ lọc; trên di động hiện mã phiếu, ngày, căn hộ, số tiền, hình thức trước và mở được chi tiết. Quản trị viên và kế toán in thông báo cả kỳ. Tải PDF nhiều biên lai chỉ thành công nếu người dùng được xem tất cả phiếu đã chọn.
 - Mã `BM` của từng khoản dùng chung cho thông báo, VietQR và đối soát. VietQR chỉ dùng cho khoản còn nợ. Bản demo luôn dùng người nhận mô phỏng và hiển thị cảnh báo. Bản production cần cấu hình đầy đủ người nhận. Giao dịch có nhiều mã cần đối soát thủ công.
 - Kế toán lọc sổ chi theo khoảng ngày, xem tổng chi, ghi và sửa khoản chi trong kỳ mở. Mỗi lần sửa lưu dữ liệu trước và sau, người sửa và thời điểm. Hệ thống từ chối biểu mẫu cũ kể cả khi số liệu đã được sửa trở về giá trị ban đầu.
-- Quản trị viên và kế toán xem lại báo cáo các tháng cũ. Excel tháng có bảng công nợ từng căn, gồm số phải thu, đã thu hồi và còn nợ.
+- Quản trị viên và kế toán xem lại báo cáo các tháng cũ. Chi tiết báo cáo gom theo mã loại phí nên hai loại phí trùng tên không bị cộng nhầm; Excel và PDF hiển thị mã cùng tên loại phí. Excel tháng có bảng công nợ từng căn, gồm số phải thu, đã thu hồi và còn nợ.
 
 ### Tiện ích, đóng góp và yêu cầu cư dân
 
 - Kế toán nhập hóa đơn điện, nước hoặc internet trước khi phát hành kỳ.
 - Đóng góp tự nguyện ghi nhận riêng, không cộng vào công nợ bắt buộc. Kế toán có thể dừng và mở lại đợt trong khung ngày đã đặt. Phiếu đã thu được giữ nguyên. Cư dân được xem tổng và xuất lịch sử đóng góp theo phạm vi của hộ sau bàn giao.
-- Cư dân gửi yêu cầu; ban quản trị phân loại, cập nhật trạng thái và ghi chú xử lý.
+- Cư dân gửi yêu cầu với tiêu đề tối thiểu 3 ký tự; biểu mẫu web kiểm tra ngay trên trình duyệt và giữ lại nội dung khi máy chủ từ chối. Ban quản trị phân loại, cập nhật trạng thái và ghi chú xử lý. Mỗi lần chuyển trạng thái được lưu lịch sử; mở lại yêu cầu đã hoàn tất cần lý do. Đánh giá bảo trì vẫn hiển thị khi yêu cầu mở lại.
 
 ## Quy tắc quan trọng
 
 - Đơn giá của kỳ chọn theo ngày đầu tháng: lấy mức giá gần nhất có hiệu lực vào ngày đó.
 - Tiền làm tròn đến đồng theo quy tắc `HALF_UP`.
 - Phát hành kỳ và ghi nhận thanh toán phải xong cả hoặc không ghi gì.
-- Bảng kê và lịch sử thu dùng mã căn và tên hộ tại thời điểm phát hành khoản thu. Chứng từ đã phát hành trước khi lưu hai trường này dùng dữ liệu hồ sơ hiện tại.
+- Bảng kê và lịch sử thu dùng mã căn và tên người liên hệ tại thời điểm phát hành khoản thu. Chứng từ đã phát hành trước khi lưu hai trường này dùng dữ liệu hồ sơ hiện tại. Chủ hộ và người liên hệ là hai trường riêng; đổi chủ hộ mặc định không đổi người liên hệ và có tùy chọn cập nhật khi lưu.
 
 ## Yêu cầu chất lượng
 
@@ -80,7 +80,7 @@ Quyền được kiểm tra ở tầng xử lý nghiệp vụ. Ẩn một mục 
 - Mỗi vai trò chỉ làm được thao tác được phép; tầng xử lý cũng phải từ chối khi sai quyền.
 - Phát hành kỳ tạo đúng khoản và số tiền theo hồ sơ, đơn giá và ngày đầu kỳ; lỗi giữa chừng không để lại dữ liệu một phần.
 - Thanh toán cập nhật đúng số đã cấn, số còn nợ, số dư và lịch sử; mã giao dịch trùng bị từ chối.
-- Bảng kê, công nợ, lịch sử thu, thông báo in và CSV khớp dữ liệu đã lưu.
+- Bảng kê, công nợ, lịch sử thu, thông báo in và CSV khớp dữ liệu đã lưu. Công nợ hiển thị dư nộp trước hiện tại của căn tách khỏi tổng theo kỳ và xuất CSV mỗi căn một dòng.
 - Kiểm tra theo [kế hoạch QA](../qa/QA_TEST_PLAN.md) và [test case chức năng](../qa/QA_TEST_CASE_FUNCTIONAL.md).
 
 ## Đối chiếu với Raw Log và Traceability Matrix
@@ -92,8 +92,8 @@ Các đề xuất dưới đây chưa có User Story trong ma trận. Bảng ghi
 | Yêu cầu | Phạm vi JavaFX và web |
 |---|---|
 | RAW-014 | Ban quản trị gửi cảnh báo khẩn trong ứng dụng. Cư dân xác nhận đã đọc. |
-| RAW-015 | Người gửi đánh giá một lần theo yêu cầu bảo trì đã xử lý. |
-| RAW-018 | Mặc định tắt. Quản trị viên nhập văn bản, lãi suất, ngày hiệu lực và ân hạn cho phí SERVICE theo m². Kế toán duyệt từng khoản hoặc hệ thống tự ghi khi phát hành kỳ hiện tại nếu quản trị viên bật riêng tùy chọn này. Lưu quyết định ghi hoặc miễn theo từng khoản gốc. |
+| RAW-015 | Người gửi đánh giá theo yêu cầu bảo trì đã xử lý; đánh giá được giữ khi yêu cầu mở lại. |
+| RAW-018 | Mặc định tắt. Quản trị viên nhập văn bản, lãi suất, ngày hiệu lực và ân hạn cho phí SERVICE theo m². Kế toán duyệt từng khoản hoặc hệ thống tự ghi khi phát hành kỳ hiện tại nếu quản trị viên bật riêng tùy chọn này. Lưu quyết định ghi hoặc miễn theo từng khoản gốc. Thông báo điều chỉnh lãi được sinh riêng từ quyết định và không nhân đôi khi gửi lại. |
 | RAW-019 | Cư dân đăng ký khách qua đêm và quản trị viên duyệt trong sổ nội bộ. |
 | RAW-021, RAW-026 | Chủ hộ đã xác minh tạo tài khoản cho thành viên cùng hộ. Quản trị viên bàn giao quyền cho người đủ điều kiện, thu hồi phiên cũ, giữ công nợ và số dư của căn. Phiếu thu cũ không chuyển cho chủ mới. |
 | RAW-022 | Quản trị viên ghi nhận cấp, tạm khóa, mở lại, mất và trả thẻ. Không kết nối phần cứng hoặc tự khóa do nợ phí. |
@@ -102,5 +102,5 @@ Các đề xuất dưới đây chưa có User Story trong ma trận. Bảng ghi
 
 ## Những việc bản hiện tại chưa làm
 
-- Biến động cư trú chưa dùng trong phép tính số nhân khẩu.
+- Biến động cư trú chưa dùng trong phép tính số nhân khẩu. Phí theo nhân khẩu đếm người chưa chuyển đi tại thời điểm phát hành, gồm người tạm vắng; bản xem trước hiển thị rõ mốc và tổng số người được tính.
 - Cấu hình demo chỉ dùng dữ liệu giả. Chưa nghiệm thu mẫu nhân khẩu của cơ quan tiếp nhận, chứng thư tổ chức, máy in vật lý hoặc dịch vụ gửi tin thật.

@@ -227,6 +227,7 @@ public final class LateFeeRepository {
             q.setBoolean(11, automatic);
             q.executeUpdate();
         }
+        if (posted != null && !automatic) ResidentNoticeRepository.lateFeeAdjustment(c, row.target(), posted, row.amount(), actor);
     }
 
     private static long post(Connection c, Preview row) throws SQLException {

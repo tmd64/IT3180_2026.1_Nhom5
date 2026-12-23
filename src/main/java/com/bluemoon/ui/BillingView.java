@@ -117,12 +117,19 @@ final class BillingView extends VBox {
     }
 
     private void changeLock(BillingPeriod period, boolean year) {
+        if (period.closed()) showLockDialog(period, year, "");
+        else Ui.runInBackground(() -> services.billing().closeWarning(user, period, year),
+                warning -> showLockDialog(period, year, warning), failure -> Ui.error("Không kiểm tra được giao dịch", failure));
+    }
+
+    private void showLockDialog(BillingPeriod period, boolean year, String warning) {
         var dialog = new Dialog<ButtonType>();
         dialog.initOwner(getScene().getWindow());
         String action = period.closed() ? "Mở lại" : "Chốt sổ";
         dialog.setTitle(action + (year ? " năm " + period.year() : " kỳ " + period.label()));
         dialog.setHeaderText(period.closed() ? "Cho phép ghi nhận và điều chỉnh giao dịch trong kỳ này?"
-                : "Khóa thu, chi và điều chỉnh " + (year ? "cho cả 12 tháng?" : "trong kỳ này?"));
+                : "Khóa thu, chi và điều chỉnh " + (year ? "cho cả 12 tháng?" : "trong kỳ này?")
+                        + (warning.isEmpty() ? "" : "\n" + warning));
         var reason = Ui.textField("Nhập lý do để lưu vào nhật ký");
         var form = new GridPane();
         addRow(form, 0, "Lý do", reason);
@@ -203,7 +210,10 @@ final class BillingView extends VBox {
         dialog.setTitle("Xem trước kỳ thu");
         dialog.setHeaderText(action + " " + period);
         var totals = Ui.label("Sẽ tạo " + preview.chargeCount() + " khoản cho " + preview.apartments().size()
-                + " căn hộ. Hạn nộp " + Ui.date(due) + ".\nTổng phải thu trước bù trừ " + Ui.money(preview.totalAmount()) + ".", "bm-field-label");
+                + " căn hộ. Hạn nộp " + Ui.date(due) + ".\nTổng phải thu trước bù trừ " + Ui.money(preview.totalAmount())
+                + ".\nSố nhân khẩu tính phí tại thời điểm phát hành: " + preview.residentCount()
+                + " (đếm nhân khẩu chưa chuyển đi, kể cả đang tạm vắng; phát hành lại kỳ cũ dùng số hiện tại).",
+                "bm-field-label");
         totals.setWrapText(true);
         var content = new VBox(12, totals);
         content.setPrefWidth(460);

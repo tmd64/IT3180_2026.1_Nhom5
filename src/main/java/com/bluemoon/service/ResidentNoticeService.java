@@ -126,7 +126,7 @@ public final class ResidentNoticeService {
     }
 
     private static void validate(long periodId, Kind kind) {
-        if (periodId <= 0 || kind == null || kind == Kind.PAYMENT_RECEIVED) {
+        if (periodId <= 0 || (kind != Kind.FEE_NOTICE && kind != Kind.DEBT_REMINDER)) {
             throw new IllegalArgumentException("Hãy chọn kỳ thu và loại thông báo có thể gửi.");
         }
     }

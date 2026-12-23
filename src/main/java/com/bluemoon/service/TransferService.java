@@ -48,8 +48,15 @@ public final class TransferService {
 
     public long confirm(AppUser user, long submissionId, Long transactionId) throws SQLException {
         AccessRules.requireRole(user, Role.ACCOUNTANT);
+        var report = list(user).stream().filter(row -> row.id() == submissionId).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy báo chuyển khoản."));
+        return confirm(user, submissionId, transactionId, report.balance());
+    }
+
+    public long confirm(AppUser user, long submissionId, Long transactionId, BigDecimal expectedBalance) throws SQLException {
+        AccessRules.requireRole(user, Role.ACCOUNTANT);
         if (transactionId != null && transactionId <= 0) throw new IllegalArgumentException("Giao dịch sao kê không hợp lệ.");
-        return repository.confirm(user.id(), submissionId, transactionId);
+        return repository.confirm(user.id(), submissionId, transactionId, expectedBalance);
     }
 
     public void reject(AppUser user, long submissionId, String reason) throws SQLException {

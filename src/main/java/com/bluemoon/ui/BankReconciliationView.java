@@ -2,6 +2,7 @@ package com.bluemoon.ui;
 
 import static com.bluemoon.model.Domain.VIETNAM;
 import com.bluemoon.model.BankTransaction;
+import com.bluemoon.model.TransferSubmission;
 import com.bluemoon.model.BankVariance;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.ChargeSummary;
@@ -74,10 +75,11 @@ final class BankReconciliationView extends VBox {
         table.getSelectionModel().selectedItemProperty().addListener((event, before, selected) -> {
             boolean report = selected != null && selected.transfer() != null;
             matchButton.setDisable(selected == null || !selected.pending());
-            matchButton.setText(report ? selected.transfer().action() : "Ghép khoản thu");
+            boolean verify = selected != null && !selected.receipts().isEmpty();
+            matchButton.setText(report ? selected.transfer().action() : verify ? "Xác minh giao dịch" : "Ghép khoản thu");
             contributionButton.setDisable(matchButton.isDisabled() || report);
-            if (report) status.setText(selected.matchLabel());
-            else if (before != null && before.transfer() != null) status.setText("");
+            if (report || verify) status.setText(selected.matchLabel());
+            else if (before != null && (before.transfer() != null || !before.receipts().isEmpty())) status.setText("");
         });
         var tabs = new TabPane(new Tab("Giao dịch sao kê", statements),
                 new Tab("Kiểm tra chênh lệch", variancePanel()));
@@ -230,18 +232,41 @@ final class BankReconciliationView extends VBox {
 
     private void chooseCharge(BankTransaction row) {
         if (row.transfer() != null) {
-            var confirm = new Alert(Alert.AlertType.CONFIRMATION, row.matchLabel());
+            var confirm = new Alert(Alert.AlertType.CONFIRMATION, row.matchLabel() + (row.transfer().paymentId() == null
+                    ? "\n" + TransferSubmission.allocation(row.input().amount(), row.transfer().balance()) : ""));
             confirm.initOwner(getScene().getWindow());
             confirm.setHeaderText(row.input().payer() + " · " + Ui.date(row.input().date()) + " · " + Ui.money(row.input().amount()));
             if (confirm.showAndWait().filter(ButtonType.OK::equals).isEmpty()) return;
-            run("Đang đối chiếu giao dịch…", () -> services.transfers().confirm(user, row.transfer().submissionId(), row.id()),
+            run("Đang đối chiếu giao dịch…", () -> services.transfers().confirm(user, row.transfer().submissionId(), row.id(), row.transfer().balance()),
                     receipt -> reloadAfterChange("Đã đối chiếu với phiếu #" + receipt + ". "));
             return;
+        }
+        if (!row.receipts().isEmpty()) {
+            var dialog = new Dialog<ButtonType>();
+            dialog.initOwner(getScene().getWindow());
+            dialog.setTitle("Xác minh giao dịch " + row.input().reference());
+            dialog.setHeaderText(row.input().payer() + " · " + Ui.date(row.input().date()) + " · " + Ui.money(row.input().amount()));
+            var receipts = new ComboBox<BankTransaction.Receipt>();
+            receipts.getItems().setAll(row.receipts());
+            receipts.setPromptText("Chọn phiếu đã thu");
+            receipts.setAccessibleText("Phiếu trùng khoản, ngày và số tiền");
+            var link = new ButtonType("Ghép phiếu đã thu");
+            var separate = new ButtonType("Đã xác minh giao dịch riêng");
+            dialog.getDialogPane().setContent(new VBox(10, new Label(row.input().description()), receipts));
+            dialog.getDialogPane().getButtonTypes().setAll(link, separate, ButtonType.CANCEL);
+            dialog.getDialogPane().lookupButton(link).disableProperty().bind(receipts.valueProperty().isNull());
+            var action = dialog.showAndWait().orElse(ButtonType.CANCEL);
+            if (action == link) {
+                long receipt = receipts.getValue().id();
+                run("Đang ghép phiếu…", () -> services.bankReconciliation().linkReceipt(user, row.id(), receipt),
+                        id -> reloadAfterChange("Đã ghép với PT-" + id + ". Không ghi thu thêm. "));
+            }
+            if (action != separate) return;
         }
         var selected = selectCharge(row);
         if (selected == null) return;
         run("Đang đối chiếu giao dịch…", () -> services.bankReconciliation().match(user, row.id(),
-                        selected.id(), selected.balance()),
+                        selected.id(), selected.balance(), !row.receipts().isEmpty()),
                 receipt -> reloadAfterChange("Đã đối chiếu với phiếu #" + receipt + ". "));
     }
 

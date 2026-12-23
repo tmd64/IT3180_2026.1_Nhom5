@@ -405,6 +405,7 @@ public final class WebApp implements AutoCloseable {
         final long started = System.nanoTime();
         final AppUser user;
         final AtomicReference<String> flash = new AtomicReference<>();
+        volatile Map<String, String> draft;
         volatile UUID challenge;
 
         Session(AppUser user) { this.user = user; }
@@ -444,6 +445,12 @@ public final class WebApp implements AutoCloseable {
         UUID challenge() { return session.challenge; }
         void challenge(UUID value) { session.challenge = value; }
         void message(String message) { session.flash.set(message); }
+        void rememberDraft(Map<String, String> fields) { session.draft = Map.copyOf(fields); }
+        Map<String, String> takeDraft() {
+            Map<String, String> draft = session.draft;
+            session.draft = null;
+            return draft == null ? Map.of() : draft;
+        }
         void title(String value) { title = value; }
         void go(String path) {
             if (!path.startsWith("/") || path.startsWith("//") || path.indexOf('\\') >= 0

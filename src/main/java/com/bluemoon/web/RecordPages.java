@@ -13,6 +13,7 @@ import com.bluemoon.model.Domain.ResidenceStatus;
 import com.bluemoon.model.Domain.Resident;
 import com.bluemoon.model.Domain.ResidentDirectoryEntry;
 import com.bluemoon.model.Domain.ResidentRequest;
+import com.bluemoon.model.Domain.ResidentRequestEvent;
 import com.bluemoon.model.Domain.ResidentRequestInput;
 import com.bluemoon.model.Domain.VehicleType;
 import com.bluemoon.service.ApartmentService;
@@ -125,7 +126,7 @@ final class RecordPages {
                             + input("location", "Vị trí căn hộ (tối đa 255 ký tự)", "text", current.location(), false)
                             + input("householdCode", "Mã hộ khẩu", "text", current.householdCode(), true)
                             + input("areaM2", "Diện tích (m²)", "text", current.areaM2(), true)
-                            + input("householdName", "Chủ hộ", "text", current.householdName(), true)
+                            + input("householdName", "Người liên hệ", "text", current.householdName(), true)
                             + input("contactPhone", "Điện thoại", "tel", current.contactPhone(), true)
                             + input("moveInDate", "Ngày nhận nhà", "date", current.moveInDate(), true)
                             + input("householdMoveInDate", "Ngày hộ thực tế chuyển đến", "date", current.householdMoveInDate(), false)
@@ -137,7 +138,7 @@ final class RecordPages {
             editor = editId == null ? details("Thêm căn hộ", form)
                     : section("Cập nhật căn hộ", form + "<a href=\"/apartments\">Hủy</a>");
         }
-        List<String> headers = new ArrayList<>(List.of("Căn hộ", "Tầng", "Vị trí", "Mã hộ", "Chủ hộ", "Điện thoại", "Diện tích (m²)",
+        List<String> headers = new ArrayList<>(List.of("Căn hộ", "Tầng", "Vị trí", "Mã hộ", "Người liên hệ", "Điện thoại", "Diện tích (m²)",
                 "Ngày nhận nhà", "Ngày hộ chuyển đến", "Tình trạng", "Tính phí"));
         if (admin) headers.add("Thao tác");
         var floors = entries.stream().map(Apartment::floor).distinct().sorted().toList();
@@ -301,7 +302,8 @@ final class RecordPages {
                 + input("nationalId", "CCCD / CMND (bắt buộc từ 14 tuổi)", "text", current.nationalId(), false)
                 + select("relationship", "Quan hệ với chủ hộ", current.relationship(), RELATIONSHIPS, true)
                 + input("moveInDate", "Ngày chuyển đến", "date", current.moveInDate(), true)
-                + check("replaceHead", "Đồng ý thay chủ hộ hiện tại và chuyển quan hệ của người đó thành Khác nếu chọn Chủ hộ", false));
+                + check("replaceHead", "Đồng ý thay chủ hộ hiện tại và chuyển quan hệ của người đó thành Khác nếu chọn Chủ hộ", false)
+                + check("updateContact", "Cập nhật tên người liên hệ của căn hộ theo chủ hộ này", false));
         return creating ? details("Thêm nhân khẩu", form) : section("Cập nhật nhân khẩu", form);
     }
 
@@ -325,7 +327,8 @@ final class RecordPages {
     private void saveResident(WebApp.View v) throws SQLException {
         residents.save(v.user(), new Resident(v.optionalId("id"), v.id("apartmentId"), v.get("fullName"),
                 date(v, "dateOfBirth"), choice(v, "gender", Gender.class), v.get("nationalId"),
-                choice(v, "relationship", HouseholdRelationship.class), date(v, "moveInDate")), v.checked("replaceHead"));
+                choice(v, "relationship", HouseholdRelationship.class), date(v, "moveInDate")), v.checked("replaceHead"),
+                v.checked("updateContact"));
     }
 
     private String residence(WebApp.View v) throws SQLException {
@@ -369,21 +372,26 @@ final class RecordPages {
                 }).toList();
         return editor + section("Danh sách phương tiện", search(v, VEHICLES, "Biển số, căn hộ hoặc chủ hộ", "")
                 + "<p>Phí xe tính theo số ngày đăng ký trong tháng, từ ngày bắt đầu đến hết ngày trước khi ngừng.</p>"
-                + table("Danh sách phương tiện", List.of("Căn hộ", "Chủ hộ", "Loại phương tiện", "Biển số", "Ngày bắt đầu", "Trạng thái", "Thao tác"), rows));
+                + table("Danh sách phương tiện", List.of("Căn hộ", "Người liên hệ", "Loại phương tiện", "Biển số", "Ngày bắt đầu", "Trạng thái", "Thao tác"), rows));
     }
 
     private String requests(WebApp.View v) throws SQLException {
         var entries = requests.list(v.user());
+        var histories = new java.util.LinkedHashMap<Long, List<ResidentRequestEvent>>();
+        for (var event : requests.events(v.user())) {
+            histories.computeIfAbsent(event.requestId(), key -> new ArrayList<>()).add(event);
+        }
         boolean admin = v.user().role() == ADMIN;
         Long editId = admin ? v.optionalId("edit") : null;
         String editor;
         if (editId != null) {
             ResidentRequest current = entries.stream().filter(request -> request.id() == editId).findFirst()
                     .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy yêu cầu."));
-            editor = requestForm(v, current, Map.of());
+            editor = requestForm(v, current, Map.of(), histories.getOrDefault(current.id(), List.of()));
         } else {
             var options = activeApartments(apartments.list(v.user()));
-            editor = options.isEmpty() ? "<p>Chưa có căn hộ đang hoạt động để gửi yêu cầu.</p>" : requestForm(v, null, options);
+            editor = options.isEmpty() ? "<p>Chưa có căn hộ đang hoạt động để gửi yêu cầu.</p>"
+                    : requestForm(v, null, options, List.of());
         }
         String term = v.get("q");
         RequestStatus status = choice(v, "status", RequestStatus.class);
@@ -398,8 +406,10 @@ final class RecordPages {
                             request.subject(), REQUEST_STATUSES.get(request.status()), request.updatedAt());
                     if (admin) cells.add(text(request.createdByUsername()));
                     cells.add(details("Chi tiết", facts("Ngày gửi", request.createdAt(), "Nội dung", request.description(),
-                            "Phản hồi của Ban quản trị", request.handlingNote() == null ? "Ban quản trị chưa gửi phản hồi." : request.handlingNote()))
-                            + (admin ? recordLink(REQUESTS, "edit", request.id(), "Cập nhật yêu cầu") : ""));
+                            "Phản hồi của Ban quản trị", request.handlingNote() == null ? "Ban quản trị chưa gửi phản hồi." : request.handlingNote())
+                            + "<h3>Lịch sử xử lý</h3>"
+                            + requestHistory(histories.getOrDefault(request.id(), List.of()))
+                            + (admin ? recordLink(REQUESTS, "edit", request.id(), "Cập nhật yêu cầu") : "")));
                     return cells;
                 }).toList();
         return editor + section("Danh sách yêu cầu", search(v, REQUESTS, "Căn hộ, người báo, tiêu đề hoặc nội dung",
@@ -407,9 +417,26 @@ final class RecordPages {
                 + table("Danh sách yêu cầu và phản ánh", headers, rows));
     }
 
-    private static String requestForm(WebApp.View v, ResidentRequest current, Map<?, String> options) {
+    private static String requestForm(WebApp.View v, ResidentRequest current, Map<?, String> options,
+                                      List<ResidentRequestEvent> history) {
         boolean resident = v.user().role() == RESIDENT;
         boolean creating = current == null;
+        var draft = creating && resident ? v.takeDraft() : Map.<String, String>of();
+        boolean restored = !draft.isEmpty();
+        String reporterDraft = draft.getOrDefault("reporterName", "");
+        String subjectDraft = draft.getOrDefault("subject", "");
+        String descriptionDraft = draft.getOrDefault("description", "");
+        String noteDraft = draft.getOrDefault("handlingNote", "");
+        String invalid = invalidRequestField(resident ? v.user().displayName() : reporterDraft, subjectDraft,
+                descriptionDraft, noteDraft);
+        RequestCategory category = creating ? RequestCategory.MAINTENANCE : current.category();
+        if (restored) {
+            try {
+                category = RequestCategory.valueOf(draft.getOrDefault("category", category.name()));
+            } catch (IllegalArgumentException ignored) {
+                // Keep the default when a tampered draft carries an unknown category.
+            }
+        }
         String title = resident ? "Gửi yêu cầu" : creating ? "Tiếp nhận yêu cầu" : "Cập nhật yêu cầu";
         String apartment;
         if (resident) {
@@ -423,24 +450,68 @@ final class RecordPages {
                     + hidden("revision", current.revision())
                     + facts("Căn hộ", current.apartmentCode(), "Tài khoản tạo", current.createdByUsername());
         }
+        String reporter = creating ? reporterDraft : current.reporterName();
+        String subject = restored ? subjectDraft : creating ? "" : current.subject();
+        String description = restored ? descriptionDraft : creating ? "" : current.description();
+        String note = creating ? noteDraft : current.handlingNote();
         String form = v.form(REQUESTS + "/save", resident ? title : "Lưu yêu cầu", apartment
-                + (resident ? "" : input("reporterName", "Người báo", "text", creating ? "" : current.reporterName(), true))
-                + select("category", "Nhóm yêu cầu", creating ? RequestCategory.MAINTENANCE : current.category(), CATEGORIES, true)
-                + input("subject", "Tiêu đề", "text", creating ? "" : current.subject(), true)
-                + area("description", "Nội dung", creating ? "" : current.description(), true)
+                + (resident ? "" : input("reporterName", "Người báo", "text", reporter, true, 2, 120, "reporterName".equals(invalid)))
+                + select("category", "Nhóm yêu cầu", category, CATEGORIES, true)
+                + input("subject", "Tiêu đề", "text", subject, true, 3, 120, "subject".equals(invalid))
+                + area("description", "Nội dung", description, true, 1, 1500, "description".equals(invalid))
                 + (creating ? "" : select("status", "Trạng thái", current.status(), REQUEST_STATUSES, true))
-                + (resident ? "" : area("handlingNote", "Phản hồi của Ban quản trị", creating ? "" : current.handlingNote(), false)));
-        if (!creating) return section(title, form + "<a href=\"/requests\">Hủy</a>");
-        return "<details id=\"request-editor\"" + ("1".equals(v.get("new")) ? " open" : "")
+                + (resident ? "" : area("handlingNote", "Phản hồi của Ban quản trị", note, false, 0, 1000,
+                        "handlingNote".equals(invalid)))
+                + (resident || creating ? "" : area("reopenReason", "Lý do mở lại (bắt buộc khi chuyển yêu cầu đã hoàn tất sang trạng thái khác)",
+                        "", false, 0, 500, false)));
+        String historyHtml = creating ? "" : "<h3>Lịch sử xử lý</h3>" + requestHistory(history);
+        if (!creating) return section(title, form + historyHtml + "<a href=\"/requests\">Hủy</a>");
+        return "<details id=\"request-editor\"" + ("1".equals(v.get("new")) || restored ? " open" : "")
                 + "><summary>" + text(title) + "</summary><div class=\"details-body\">" + form + "</div></details>";
+    }
+
+    private static String requestHistory(List<ResidentRequestEvent> history) {
+        if (history.isEmpty()) return "<p class=\"muted\">Chưa có lịch sử chuyển trạng thái.</p>";
+        var pattern = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+        var html = new StringBuilder("<ol class=\"request-history\">");
+        for (var event : history) {
+            String change = event.fromStatus() == null ? "Tiếp nhận " + text(REQUEST_STATUSES.get(event.toStatus()))
+                    : text(REQUEST_STATUSES.get(event.fromStatus())) + " → " + text(REQUEST_STATUSES.get(event.toStatus()));
+            html.append("<li>").append(change).append(" · ").append(text(event.actor())).append(" · ")
+                    .append(text(event.createdAt().format(pattern)));
+            if (event.reason() != null && !event.reason().isBlank()) {
+                html.append(" · Lý do: ").append(text(event.reason()));
+            }
+            html.append("</li>");
+        }
+        return html.append("</ol>").toString();
+    }
+
+    private static String invalidRequestField(String reporter, String subject, String description, String note) {
+        int reporterLength = reporter.trim().length();
+        int subjectLength = subject.trim().length();
+        String descriptionText = description.trim();
+        if (reporterLength < 2 || reporterLength > 120) return "reporterName";
+        if (subjectLength < 3 || subjectLength > 120) return "subject";
+        if (descriptionText.isEmpty() || descriptionText.length() > 1500) return "description";
+        if (note.trim().length() > 1000) return "handlingNote";
+        return "";
     }
 
     private void saveRequest(WebApp.View v) throws SQLException {
         Long id = v.optionalId("id");
-        requests.save(v.user(), new ResidentRequestInput(id, v.id("apartmentId"), v.get("reporterName"),
-                choice(v, "category", RequestCategory.class), v.get("subject"), v.get("description"),
-                id == null ? RequestStatus.RECEIVED : choice(v, "status", RequestStatus.class), v.get("handlingNote"),
-                id == null || v.user().role() == RESIDENT ? 0 : v.id("revision")));
+        var fields = Map.of("reporterName", v.get("reporterName"), "category", v.get("category"),
+                "subject", v.get("subject"), "description", v.get("description"),
+                "handlingNote", v.get("handlingNote"));
+        try {
+            requests.save(v.user(), new ResidentRequestInput(id, v.id("apartmentId"), v.get("reporterName"),
+                    choice(v, "category", RequestCategory.class), v.get("subject"), v.get("description"),
+                    id == null ? RequestStatus.RECEIVED : choice(v, "status", RequestStatus.class), v.get("handlingNote"),
+                    id == null || v.user().role() == RESIDENT ? 0 : v.id("revision")), v.get("reopenReason"));
+        } catch (IllegalArgumentException exception) {
+            if (id == null && v.user().role() == RESIDENT) v.rememberDraft(fields);
+            throw exception;
+        }
     }
 
     private static Map<?, String> activeApartments(List<Apartment> entries) {

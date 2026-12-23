@@ -6,6 +6,10 @@ import com.bluemoon.dao.AppRepository;
 import com.bluemoon.dao.BankTransactionRepository;
 import com.bluemoon.dao.ResidentNoticeRepository;
 import com.bluemoon.model.BankTransaction;
+import com.bluemoon.model.Domain.AppUser;
+import com.bluemoon.model.ResidentNotice.Kind;
+import com.bluemoon.service.BillingService;
+import com.bluemoon.service.CollectionService;
 import com.bluemoon.model.Domain.PaymentMethod;
 import com.bluemoon.model.Domain.Role;
 import com.google.zxing.BinaryBitmap;
@@ -97,6 +101,125 @@ class MySqlBillingWebTest {
         staff = new Browser(appPort, "staff");
         resident = new Browser(appPort, "resident");
         manager = new Browser(appPort, "manager");
+    }
+
+    private final AppUser accountant = new AppUser(1, "staff", "QA", Role.ACCOUNTANT);
+
+    @Test
+    void bankReferenceCannotBeGeneratedCashReference() throws Exception {
+        var repo = new AppRepository(db);
+        var charge = repo.listCharges(period, "", 5L).getFirst();
+        var collections = new CollectionService(repo);
+        String ref = "BM-" + java.util.UUID.randomUUID();
+        assertThrows(IllegalArgumentException.class, () -> collections.recordPayment(accountant, charge.id(),
+                BigDecimal.TEN, "QA", DATE, PaymentMethod.BANK_TRANSFER, ref, ""));
+        collections.recordPayment(accountant, charge.id(), BigDecimal.TEN, "QA", DATE, PaymentMethod.CASH, ref, "");
+        collections.recordPayment(accountant, charge.id(), BigDecimal.TEN, "QA", DATE, PaymentMethod.BANK_TRANSFER, "BM123", "");
+    }
+
+    @Test
+    void differentBankCodeRequiresVerificationBeforeSecondPosting() throws Exception {
+        var repo = new AppRepository(db);
+        long charge = repo.listCharges(period, "", 6L).getFirst().id();
+        var bank = new BankTransactionRepository(db);
+        repo.recordPayment(charge, BigDecimal.TEN, "QA", DATE.minusDays(1), PaymentMethod.BANK_TRANSFER, "MANUAL", "", 1, null);
+        var batch = List.of(new BankTransaction.Input("BANK1", DATE.minusDays(1), BigDecimal.TEN, "QA", "BM" + charge),
+                new BankTransaction.Input("BANK2", DATE.minusDays(1), BigDecimal.TEN, "QA", "BM" + charge));
+        assertEquals(2, bank.importRows(batch, 1));
+        assertEquals(0, bank.importRows(batch, 1));
+        var rows = bank.list().stream().filter(b -> batch.contains(b.input())).toList();
+        assertEquals(2, rows.size());
+        assertTrue(rows.stream().allMatch(BankTransaction::pending));
+        assertEquals(BigDecimal.valueOf(90), repo.listCharges(period, "", 6L).getFirst().balance());
+        String page = staff.page("/bank");
+        assertTrue(page.contains("Cần xác minh"));
+        long receipt;
+        try (var c = db.openConnection(); var q = c.createStatement(); var rs = q.executeQuery("SELECT id FROM payments WHERE reference='MANUAL'")) {
+            assertTrue(rs.next());
+            receipt = rs.getLong(1);
+        }
+        long one = rows.getFirst().id(), two = rows.getLast().id();
+        String fields = "transaction=" + one + "&charge=" + charge + ":90";
+        staff.post(page, "/bank/match", fields);
+        assertEquals(BigDecimal.valueOf(90), repo.listCharges(period, "", 6L).getFirst().balance());
+        staff.post(page, "/bank/match", fields + "&separate=on");
+        staff.post(page, "/bank/link-receipt", "transaction=" + two + "&paymentId=" + receipt);
+        assertEquals(0, bank.importRows(batch, 1));
+        assertEquals(BigDecimal.valueOf(80), repo.listCharges(period, "", 6L).getFirst().balance());
+        var matched = bank.list().stream().filter(b -> batch.contains(b.input())).toList();
+        assertEquals(receipt, matched.getLast().paymentId());
+        assertNotNull(matched.getFirst().paymentId());
+        assertNotEquals(receipt, matched.getFirst().paymentId());
+        assertFalse(bank.variance(java.time.YearMonth.from(DATE)).exceptions().stream()
+                .anyMatch(item -> Set.of("MANUAL", "BANK1", "BANK2").contains(item.reference())));
+    }
+
+    @Test
+    void closedChargesKeepDebtButSuppressTransfersNoticesAndPartialImports() throws Exception {
+        var repo = new AppRepository(db);
+        var billing = new BillingService(repo);
+        var jan = billing.list(accountant).stream().filter(p -> p.id() == period).findFirst().orElseThrow();
+        var bank = new BankTransactionRepository(db);
+        bank.importRows(List.of(new BankTransaction.Input("WAIT", DATE.minusDays(1), BigDecimal.TEN, "QA", "?")), 1);
+        String close = staff.page("/billing?periodId=" + period);
+        billing.changeLock(accountant, jan, true, false, "QA close");
+        try {
+            var notices = new ResidentNoticeRepository(db);
+            var date = DATE.plusMonths(1);
+            var batch = List.of(new BankTransaction.Input("VALID", date, BigDecimal.ONE, "QA", "BM" + oversized),
+                    new BankTransaction.Input("LOCK1", date, BigDecimal.ONE, "QA", "BM" + first),
+                    new BankTransaction.Input("LOCK2", date, BigDecimal.ONE, "QA", "BM" + second));
+            var error = assertThrows(IllegalStateException.class, () -> bank.importRows(batch, 1));
+            assertAll(() -> assertTrue(close.contains("chờ xác minh")),
+                    () -> assertTrue(error.getMessage().contains("số 2") && error.getMessage().contains("số 3")),
+                    () -> assertFalse(bank.list().stream().anyMatch(b -> batch.contains(b.input()))),
+                    () -> assertTrue(notices.targets(period, Kind.DEBT_REMINDER, date).isEmpty()),
+                    () -> assertThrows(IllegalStateException.class, () -> notices.send(period, Set.of(1L), Kind.DEBT_REMINDER, date, 1)),
+                    () -> assertThrows(IllegalStateException.class, () -> notices.queueFeeEmails(period, Set.of(1L), date, 1, true)),
+                    () -> assertFalse(staff.page("/notices?period=" + period).contains("action=\"/notices/send\"")),
+                    () -> assertFalse(resident.page("/collection?periodId=" + period).contains("/transfers?chargeId=")),
+                    () -> assertFalse(resident.page("/collection?periodId=" + period).contains("mã QR")),
+                    () -> assertFalse(resident.page("/transfers").contains("BM" + first + ", ")),
+                    () -> {
+                        for (String path : List.of("/dashboard?periodId=" + period, "/transfers?chargeId=" + first,
+                                "/billing/invoice?periodId=" + period + "&apartmentId=1")) {
+                            String page = resident.page(path);
+                            assertTrue(page.contains("chốt sổ") && page.contains("Liên hệ"), path);
+                            assertFalse(page.contains("0000000001") || page.contains("/transfers/submit") || page.contains("VietQR"), path);
+                        }
+                    });
+        } finally {
+            billing.changeLock(new AppUser(3, "manager", "QA", Role.ADMIN), jan, false, false, "QA reopen");
+        }
+        assertTrue(resident.page("/transfers?chargeId=" + first).contains("/transfers/submit"));
+    }
+
+    @Test
+    void confirmationRequiresReviewedBalanceAndShowsCreditAfterRefresh() throws Exception {
+        var repo = new AppRepository(db);
+        long charge = repo.listCharges(period, "", 4L).getFirst().id();
+        repo.createUser("reporter", BCrypt.hashpw(PASSWORD, BCrypt.gensalt(4)), "Reporter", Role.RESIDENT, 4L, "reporter@example.test", null);
+        var transfers = new com.bluemoon.dao.TransferRepository(db);
+        transfers.submit(4, charge, BigDecimal.valueOf(100), "QA", DATE, "REVIEW");
+        long id = transfers.list(accountant).getFirst().id();
+        String before = staff.page("/transfers");
+        repo.recordPayment(charge, BigDecimal.valueOf(40), "QA", DATE, PaymentMethod.CASH, "INTERVENING", "", 1, null);
+        staff.confirm(before, id, 100);
+        assertNull(transfers.list(accountant).getFirst().paymentId());
+        String after = staff.page("/transfers");
+        assertTrue(after.contains("name=\"expectedBalance\" value=\"60\""));
+        assertTrue(after.contains("Cấn trừ 60") && after.contains("Nộp dư 40"));
+        staff.confirm(after, id, 60);
+        staff.confirm(after, id, 60);
+        try (var c = db.openConnection(); var q = c.createStatement(); var rs = q.executeQuery("""
+                SELECT p.applied_amount, a.amount FROM payments p JOIN apartment_credits a ON a.source_payment_id=p.id
+                WHERE p.reference='REVIEW'
+                """)) {
+            assertTrue(rs.next());
+            assertEquals(60, rs.getInt(1));
+            assertEquals(40, rs.getInt(2));
+            assertFalse(rs.next());
+        }
     }
 
     @AfterAll
@@ -338,6 +461,19 @@ class MySqlBillingWebTest {
             var login = HttpRequest.newBuilder(origin.resolve("/login")).timeout(Duration.ofSeconds(20))
                     .header("Content-Type", "application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString(fields));
             assertEquals(303, client.send(login.build(), HttpResponse.BodyHandlers.discarding()).statusCode());
+        }
+
+        void confirm(String page, long id, int balance) throws Exception {
+            post(page, "/transfers/confirm", "submissionId=" + id + "&expectedBalance=" + balance);
+        }
+
+        void post(String page, String path, String fields) throws Exception {
+            var token = Pattern.compile("name=\"csrf\" value=\"([^\"]+)\"").matcher(page);
+            assertTrue(token.find());
+            var request = HttpRequest.newBuilder(origin.resolve(path))
+                    .header("Content-Type", "application/x-www-form-urlencoded")
+                    .POST(HttpRequest.BodyPublishers.ofString("csrf=" + token.group(1) + "&" + fields)).build();
+            assertEquals(303, client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode());
         }
 
         HttpResponse<byte[]> get(String path) throws Exception {

@@ -31,7 +31,7 @@ class CsvExporterTest {
         var values = List.of(lines.get(2).split(","));
         assertEquals(headers.size(), values.size());
         assertEquals("\"30\"", values.get(headers.indexOf("\"Còn nợ (đ)\"")));
-        assertEquals("\"Số dư nộp trước (đ)\"", headers.get(7));
+        assertEquals("\"Dư hiện tại của căn (không cộng theo kỳ) (đ)\"", headers.get(7));
         assertEquals("\"12.50\"", values.get(7));
     }
 

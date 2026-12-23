@@ -19,7 +19,8 @@ public final class TransferRepository {
     private static final String VIEW = """
             SELECT s.id, COALESCE(c.apartment_code_snapshot, a.code) AS code, f.name,
                    CONCAT(LPAD(p.period_month, 2, '0'), '/', p.period_year) AS period,
-                   s.payer_name, s.transferred_on, s.amount, s.reference, s.status, s.review_note, s.payment_id
+                   s.payer_name, s.transferred_on, s.amount, s.reference, s.status, s.review_note, s.payment_id,
+                   c.amount - %s AS balance
             FROM transfer_submissions s
             JOIN charges c ON c.id = s.charge_id
             JOIN apartments a ON a.id = c.apartment_id
@@ -29,7 +30,7 @@ public final class TransferRepository {
             WHERE viewer.role = 'ACCOUNTANT' OR (viewer.role = 'RESIDENT' AND viewer.apartment_id = c.apartment_id
                 AND s.submitted_by = viewer.id)
             ORDER BY s.status = 'PENDING' DESC, s.id DESC
-            """;
+            """.formatted(AppRepository.chargePaidSql("c.id"));
     private final Database database;
 
     public TransferRepository(Database database) {
@@ -50,7 +51,7 @@ public final class TransferRepository {
                             result.getString("reference"), Status.valueOf(result.getString("status")),
                             result.getString("review_note"), result.getObject("payment_id", Long.class),
                             suggestions == null || result.getObject("payment_id") != null ? null
-                                    : suggestions.reports.get(result.getLong("id"))));
+                                    : suggestions.reports.get(result.getLong("id")), result.getBigDecimal("balance")));
                 }
             }
         }
@@ -104,13 +105,12 @@ public final class TransferRepository {
         });
     }
 
-    public long confirm(long reviewerId, long submissionId) throws SQLException {
-        return confirm(reviewerId, submissionId, null);
-    }
-
-    public long confirm(long reviewerId, long submissionId, Long transactionId) throws SQLException {
+    public long confirm(long reviewerId, long submissionId, Long transactionId, BigDecimal expectedBalance) throws SQLException {
+        if (expectedBalance == null || expectedBalance.signum() < 0) {
+            throw new IllegalArgumentException("Hãy kiểm tra lại dư nợ trước khi xác nhận.");
+        }
         return AppRepository.inPaymentTransaction(database, connection ->
-                confirm(connection, reviewerId, submissionId, transactionId, null));
+                confirm(connection, reviewerId, submissionId, transactionId, expectedBalance));
     }
 
     static long confirm(Connection connection, long reviewerId, long submissionId, Long transactionId,
@@ -161,7 +161,7 @@ public final class TransferRepository {
                     BankTransactionRepository.requireOutsideStatement(connection, result.getString("reference"));
                     payment = AppRepository.postPayment(connection, charge, result.getBigDecimal("amount"), result.getString("payer_name"),
                             result.getObject("transferred_on", LocalDate.class), PaymentMethod.BANK_TRANSFER,
-                            result.getString("reference"), "Đối chiếu chuyển khoản cư dân", reviewerId, null).id();
+                            result.getString("reference"), "Đối chiếu chuyển khoản cư dân", reviewerId, expectedBalance).id();
                 }
                 try (var update = connection.prepareStatement("""
                         UPDATE transfer_submissions SET status = 'CONFIRMED', reviewed_at = CURRENT_TIMESTAMP,

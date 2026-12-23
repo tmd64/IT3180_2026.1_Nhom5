@@ -12,6 +12,7 @@ import java.util.Locale;
 public record ResidentNotice(long periodId, String period, String apartmentCode, Kind kind, BigDecimal amount,
                              LocalDate dueOn, Instant sentAt, String sender, Long paymentId, String body) {
     private static final Locale VI = Locale.forLanguageTag("vi-VN");
+    public static final String CLOSED_PERIOD = "Kỳ đã chốt sổ. Liên hệ Ban quản trị để đối chiếu công nợ.";
     public static final String TRANSFER_GUIDANCE =
             "Chuyển riêng từng khoản còn nợ. Nội dung chuyển khoản chỉ ghi mã BM của khoản đó. "
             + "Nếu đã chuyển gộp, gửi mã giao dịch cho kế toán để đối soát thủ công.";
@@ -68,7 +69,16 @@ public record ResidentNotice(long periodId, String period, String apartmentCode,
                 NumberFormat.getIntegerInstance(VI).format(total), due.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
     }
 
-    public enum Kind { FEE_NOTICE, DEBT_REMINDER, PAYMENT_RECEIVED }
+    public enum Kind { FEE_NOTICE, FEE_ADJUSTMENT, DEBT_REMINDER, PAYMENT_RECEIVED }
+
+    public String label() {
+        return switch (kind) {
+            case FEE_NOTICE -> "Thông báo kỳ thu";
+            case FEE_ADJUSTMENT -> "Điều chỉnh lãi chậm nộp";
+            case DEBT_REMINDER -> "Nhắc nợ quá hạn";
+            case PAYMENT_RECEIVED -> "Đã nhận tiền · PT-" + paymentId;
+        };
+    }
 
     public record PaymentAlert(long paymentId, BigDecimal amount, String period, String fee) implements Popup {
         public String message() {

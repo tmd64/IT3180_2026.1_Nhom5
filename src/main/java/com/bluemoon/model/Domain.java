@@ -140,13 +140,20 @@ public final class Domain {
     public record ResidentRequestInput(Long id, long apartmentId, String reporterName,
                                       RequestCategory category, String subject, String description,
                                       RequestStatus status, String handlingNote, long revision) {}
+    public record ResidentRequestEvent(long id, long requestId, RequestStatus fromStatus,
+                                       RequestStatus toStatus, String actor, String reason,
+                                       LocalDateTime createdAt) {}
 
     public record FeeType(long id, String code, String name, boolean required,
                           CalculationBasis basis, BigDecimal unitPrice,
                           LocalDate effectiveFrom, boolean active) {}
 
     public record BillingPreview(int chargeCount, BigDecimal totalAmount, java.util.List<String> apartments,
-                                 String token) {}
+                                 String token, int residentCount) {
+        public BillingPreview(int chargeCount, BigDecimal totalAmount, java.util.List<String> apartments, String token) {
+            this(chargeCount, totalAmount, apartments, token, 0);
+        }
+    }
 
     public record BillingPeriod(long id, int year, int month, LocalDate issueDate,
                                 LocalDate dueDate, int chargeCount, BigDecimal totalAmount, boolean closed) {
@@ -164,7 +171,25 @@ public final class Domain {
                                 String feeName, String period, CalculationBasis basis,
                                 BigDecimal quantity, BigDecimal unitPrice, BigDecimal amount,
                                 BigDecimal paid, BigDecimal balance, ChargeStatus status,
-                                LocalDate dueDate, LocalDate prorationDate, VehicleDays vehicleDays) {
+                                LocalDate dueDate, LocalDate prorationDate, VehicleDays vehicleDays, boolean closed,
+                                long feeTypeId, String feeCode) {
+        public ChargeSummary(long id, long periodId, long apartmentId, String apartmentCode, String householdName,
+                             String feeName, String period, CalculationBasis basis,
+                             BigDecimal quantity, BigDecimal unitPrice, BigDecimal amount,
+                             BigDecimal paid, BigDecimal balance, ChargeStatus status,
+                             LocalDate dueDate, LocalDate prorationDate, VehicleDays vehicleDays, boolean closed) {
+            this(id, periodId, apartmentId, apartmentCode, householdName, feeName, period, basis, quantity,
+                    unitPrice, amount, paid, balance, status, dueDate, prorationDate, vehicleDays, closed, 0, "");
+        }
+
+        public ChargeSummary(long id, long periodId, long apartmentId, String apartmentCode, String householdName,
+                             String feeName, String period, CalculationBasis basis, BigDecimal quantity,
+                             BigDecimal unitPrice, BigDecimal amount, BigDecimal paid, BigDecimal balance,
+                             ChargeStatus status, LocalDate dueDate, LocalDate prorationDate, VehicleDays vehicleDays) {
+            this(id, periodId, apartmentId, apartmentCode, householdName, feeName, period, basis, quantity,
+                    unitPrice, amount, paid, balance, status, dueDate, prorationDate, vehicleDays, false, 0, "");
+        }
+
         public ChargeSummary(long id, long periodId, long apartmentId, String apartmentCode, String householdName,
                              String feeName, String period, CalculationBasis basis, BigDecimal quantity,
                              BigDecimal unitPrice, BigDecimal amount, BigDecimal paid, BigDecimal balance,
@@ -178,7 +203,16 @@ public final class Domain {
                                 String feeName, String period, LocalDateTime paidAt,
                                 String payerName, BigDecimal amount, BigDecimal appliedAmount,
                                 PaymentMethod method, String reference,
-                                String note, String recordedBy) {}
+                                String note, String recordedBy, long feeTypeId, String feeCode) {
+        public PaymentRecord(long id, String apartmentCode, String householdName,
+                             String feeName, String period, LocalDateTime paidAt,
+                             String payerName, BigDecimal amount, BigDecimal appliedAmount,
+                             PaymentMethod method, String reference,
+                             String note, String recordedBy) {
+            this(id, apartmentCode, householdName, feeName, period, paidAt, payerName, amount,
+                    appliedAmount, method, reference, note, recordedBy, 0, "");
+        }
+    }
 
     public record PaymentReceipt(BigDecimal received, BigDecimal applied, BigDecimal credit) {}
 
@@ -188,7 +222,17 @@ public final class Domain {
     public record ContributionRecord(long id, String apartmentCode, String householdName,
                                     String feeName, LocalDate receivedOn, BigDecimal amount,
                                     PaymentMethod method, String reference, String note,
-                                    String recordedBy) {}
+                                    String recordedBy, long feeTypeId, String feeCode) {
+        public ContributionRecord(long id, String apartmentCode, String householdName,
+                                  String feeName, LocalDate receivedOn, BigDecimal amount,
+                                  PaymentMethod method, String reference, String note,
+                                  String recordedBy) {
+            this(id, apartmentCode, householdName, feeName, receivedOn, amount,
+                    method, reference, note, recordedBy, 0, "");
+        }
+    }
+
+    public record FeeCash(long feeTypeId, String feeCode, String feeName, BigDecimal amount) {}
 
     public record Contribution(long feeTypeId, long apartmentId, BigDecimal amount,
                                LocalDate receivedOn, PaymentMethod method, String reference, String note) {}
@@ -200,6 +244,7 @@ public final class Domain {
         }
     }
 
+    public record ApartmentCredit(String apartmentCode, String householdName, int floor, BigDecimal creditBalance) {}
     public record HouseholdDebt(String apartmentCode, String householdName, int floor, BigDecimal areaM2,
                                 int residentCount, BigDecimal totalDue, BigDecimal paid, BigDecimal balance,
                                 BigDecimal creditBalance,

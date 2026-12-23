@@ -243,10 +243,11 @@ final class AccountPages {
             html.append("<div class=\"columns household\">").append(section("Phí tháng " + period.label(), bill
                             + (!prepaid && credit.signum() > 0 ? "<p>Số dư nộp trước <b>" + currency.format(credit) + "</b></p>" : "")
                             + (other.signum() > 0 ? "<p>Còn nợ các kỳ khác <b>" + currency.format(other) + "</b></p>" : "")
-                            + "<p class=\"bank-info\">" + text(PaymentQr.bankInformation()) + "</p>"
+                            + (period.closed() ? "<p>" + text(ResidentNotice.CLOSED_PERIOD) + "</p>"
+                    : "<p class=\"bank-info\">" + text(PaymentQr.bankInformation()) + "</p>"
                             + (open == 0 ? "" : "<a class=\"primary\" href=\"/transfers"
                                     + (open == 1 ? "?chargeId=" + openCharges.getFirst().id() : "")
-                                    + "\">Xem mã QR chuyển khoản</a>")))
+                                    + "\">Xem mã QR chuyển khoản</a>"))))
                     .append("<div>").append(detail).append(residentRequests(v)).append("</div>");
         } else {
             var age = accountant ? DebtAge.OUTSTANDING : DebtAge.FOLLOW_UP;

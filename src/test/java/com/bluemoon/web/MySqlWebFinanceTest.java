@@ -160,7 +160,35 @@ class MySqlWebFinanceTest {
                         assertTrue(resident.get("/contributions").contains("80 đ"));
                     });
             verifyNoticePagination(db, staff);
+            verifyPaymentHistory(db, staff, Long.parseLong(charge));
         }
+    }
+
+    private void verifyPaymentHistory(Database db, Browser staff, long chargeId) throws Exception {
+        try (var connection = db.openConnection();
+             var insert = connection.prepareStatement("""
+                     INSERT INTO payments(charge_id,paid_at,payer_name,amount,applied_amount,method,reference,recorded_by)
+                     VALUES (?, '2024-01-01 00:00:00', 'QA', 1, 0, 'CASH', ?, 1)
+                     """)) {
+            for (int i = 1; i <= 30; i++) {
+                insert.setLong(1, chargeId);
+                insert.setString(2, String.format("PAGE-QA-%02d", i));
+                insert.addBatch();
+            }
+            insert.executeBatch();
+        }
+        String first = staff.get("/payments?q=PAGE-QA-");
+        assertTrue(first.contains("Trang 1/2, 30 kết quả"));
+        assertFalse(first.contains("aria-label=\"Lịch sử phiếu thu\" data-paginate"));
+        assertEquals(25, first.split("name=\"receipt_", -1).length - 1);
+        assertFalse(first.contains("PAGE-QA-01"));
+        String second = staff.get("/payments?q=PAGE-QA-&page=2");
+        assertTrue(second.contains("Trang 2/2, 30 kết quả"));
+        assertEquals(5, second.split("name=\"receipt_", -1).length - 1);
+        assertTrue(second.contains("PAGE-QA-01"));
+        String csv = staff.get("/payments?format=csv&q=PAGE-QA-");
+        assertEquals(32, csv.lines().count());
+        assertTrue(csv.contains("PAGE-QA-01") && csv.contains("PAGE-QA-30"));
     }
 
     private void verifyNoticePagination(Database db, Browser staff) throws Exception {
@@ -337,7 +365,9 @@ class MySqlWebFinanceTest {
                 assertTrue(resident.get("/transfers").contains("QA incorrect detail"));
             } else {
                 var statement = bank.list().stream().filter(t -> t.input().reference().equals("QA-confirm")).findFirst().orElseThrow();
-                var confirm = Map.of("submissionId", submission, "transaction", String.valueOf(statement.id()));
+                String balance = field(staff.get("/bank?pending=on"), "expectedBalance");
+                assertEquals("75", balance);
+                var confirm = Map.of("submissionId", submission, "transaction", String.valueOf(statement.id()), "expectedBalance", balance);
                 staff.save("/transfers/confirm", confirm);
                 staff.save("/transfers/confirm", confirm);
                 assertTrue(bank.list().stream().anyMatch(t -> t.id() == statement.id() && t.paymentId() != null));
@@ -347,12 +377,13 @@ class MySqlWebFinanceTest {
         resident.save("/transfers/submit", Map.of("chargeId", charge, "amount", "60", "payerName", "QA",
                 "transferredOn", "2025-01-06", "reference", "QA-paid"));
         String paid = field(staff.get("/transfers"), "submissionId");
-        staff.save("/transfers/confirm", Map.of("submissionId", paid));
+        staff.save("/transfers/confirm", Map.of("submissionId", paid, "expectedBalance", field(staff.get("/transfers"), "expectedBalance")));
         long receipt = repo.listPayments("QA-paid").getFirst().id();
         staff.save("/bank/import", Map.of("csv", "reference,date,amount,payer,description\nQA-bank,2025-01-06,60,QA,BM" + charge));
         String pending = staff.get("/bank?pending=on");
         assertTrue(pending.contains("Ghép với phiếu đã thu") && pending.contains("Đã thu theo phiếu #" + receipt));
-        staff.save("/transfers/confirm", Map.of("submissionId", field(pending, "submissionId"), "transaction", field(pending, "transaction")));
+        staff.save("/transfers/confirm", Map.of("submissionId", field(pending, "submissionId"), "transaction", field(pending, "transaction"),
+                "expectedBalance", field(pending, "expectedBalance")));
         assertTrue(bank.list().stream().anyMatch(t -> t.input().reference().equals("QA-bank") && t.paymentId() == receipt));
         assertTrue(repo.listPayments("QA-bank").isEmpty());
         staff.save("/bank/import", Map.of("csv", "reference,date,amount,payer,description\nEXCESS,2025-01-07,150,QA,Manual"));
@@ -466,6 +497,13 @@ class MySqlWebFinanceTest {
             var debts = repo.listHouseholdDebts(october.id());
             assertEquals(9156750, debts.stream().mapToInt(d -> d.balance().intValueExact()).sum());
             assertTrue(debts.stream().anyMatch(d -> d.apartmentCode().equals("A102") && d.creditBalance().intValueExact() == 75000));
+            String debtPage = staff.get("/debts?q=A102");
+            assertTrue(debtPage.contains("Dư hiện tại của căn (không cộng theo kỳ)"));
+            assertTrue(debtPage.contains("Dư nộp trước hiện tại theo căn"));
+            assertTrue(debtPage.contains("Xuất dư nộp trước theo căn (CSV)"));
+            String creditCsv = staff.get("/debts?q=A102&format=credits");
+            assertTrue(creditCsv.contains("\"A102\""));
+            assertEquals(3, creditCsv.lines().count());
             assertTrue(staff.get("/billing/preview?periodId=" + october.id()).contains("quá hạn nộp"));
             staff.issue(Map.of("period", "2026-11", "issueDate", "2026-11-01", "dueDate", "2027-01-15"));
             var november = repo.listBillingPeriods().getFirst();

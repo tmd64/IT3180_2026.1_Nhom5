@@ -73,13 +73,26 @@ final class CommunityView extends VBox {
                 ? new HBox(button("Xét duyệt", () -> reviewGuest(g))) : null));
 
         ratings.getColumns().add(Ui.textColumn("Căn hộ", 72, 90, Rating::apartment));
-        ratings.getColumns().add(Ui.textColumn("Yêu cầu", 160, 240, r -> "#" + r.requestId() + " · " + r.subject()));
+        ratings.getColumns().add(Ui.textColumn("Yêu cầu", 160, 220, r -> "#" + r.requestId() + " · " + r.subject()));
+        ratings.getColumns().add(Ui.textColumn("Trạng thái", 120, 132, r -> requestStatus(r.status())));
         ratings.getColumns().add(Ui.textColumn("Điểm", 120, 132, r -> r.stars() == null ? "Chưa đánh giá" : r.stars() + "/5"));
-        ratings.getColumns().add(Ui.textColumn("Nhận xét", 160, 240, Rating::comment));
+        ratings.getColumns().add(Ui.textColumn("Nhận xét", 150, 220, Rating::comment));
         ratings.getColumns().add(Ui.actionColumn("Thao tác", r -> {
-            if (r.stars() != null) return new HBox(button("Chi tiết", () -> Ui.info(r.subject(), r.stars() + "/5\n" + r.comment())));
-            return admin ? null : new HBox(button("Đánh giá", () -> rate(r)));
+            if (r.stars() != null) {
+                return new HBox(button("Chi tiết", () -> Ui.info(r.subject(),
+                        requestStatus(r.status()) + " · " + r.stars() + "/5\n" + r.comment())));
+            }
+            return admin || r.status() != com.bluemoon.model.Domain.RequestStatus.RESOLVED
+                    ? null : new HBox(button("Đánh giá", () -> rate(r)));
         }));
+    }
+
+    private static String requestStatus(com.bluemoon.model.Domain.RequestStatus status) {
+        return switch (status) {
+            case RECEIVED -> "Mới tiếp nhận";
+            case IN_PROGRESS -> "Đang xử lý";
+            case RESOLVED -> "Đã hoàn tất";
+        };
     }
 
     private void load() {

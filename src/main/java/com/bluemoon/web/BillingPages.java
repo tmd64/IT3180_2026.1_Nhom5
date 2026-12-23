@@ -149,7 +149,8 @@ public final class BillingPages {
         app.action("/transfers/submit", "/transfers", this::submitTransfer, RESIDENT);
         app.action("/transfers/confirm", "/transfers", v -> {
             if ("bank".equals(v.get("from"))) v.go("/bank");
-            long receipt = transfers.confirm(v.user(), v.id("submissionId"), v.optionalId("transaction"));
+            long receipt = transfers.confirm(v.user(), v.id("submissionId"), v.optionalId("transaction"),
+                    decimal(v, "expectedBalance", "dư nợ đã kiểm tra", true));
             v.message("Đã đối chiếu với phiếu #" + receipt + ".");
         }, ACCOUNTANT);
         app.action("/transfers/reject", "/transfers", v -> transfers.reject(v.user(), v.id("submissionId"),
@@ -243,7 +244,7 @@ public final class BillingPages {
         var charges = collection.charges(v.user(), periodId, v.get("q"), new AppRepository.PageRequest(page, PAGE_SIZE), collecting, order);
         String intro = "";
         if (collecting) {
-            intro = resident ? "<p>Chọn khoản còn nợ để xem mã QR hoặc báo chuyển khoản.</p>"
+            intro = resident ? "<p>Chỉ thanh toán các khoản trong kỳ đang mở.</p>"
                     : "<p>Tìm các khoản còn nợ và ghi nhận phiếu thu.</p>";
         } else if (path.equals("/charges") && periodId != null) {
             filters += link("/billing/print?periodId=" + periodId, "In thông báo cả kỳ", "nowrap");
@@ -281,6 +282,8 @@ public final class BillingPages {
                     + " khoản của kỳ " + period.label() + ". Chỉ xóa kỳ chưa có thanh toán, bù trừ hoặc chứng từ liên quan.", false)))
                     + details("Chốt sổ", v.form("/billing/close", "Xác nhận chốt sổ",
                     "<p>Khóa thu, chi và điều chỉnh trong thời gian đã chọn. Chỉ Ban quản trị có thể mở lại từng kỳ.</p>"
+                    + "<p>" + text(billing.closeWarning(v.user(), period, false)) + "</p>"
+                    + "<p>" + text(billing.closeWarning(v.user(), period, true)) + "</p>"
                     + select("scope", "Thời gian khóa", "month", Map.of("month", "Kỳ " + period.label(),
                             "year", "Cả năm " + period.year() + " (cần đủ 12 kỳ)"), true) + fields));
         } else if (v.user().role() == ADMIN && period.closed()) {
@@ -337,7 +340,7 @@ public final class BillingPages {
 
     private static String exportCharges(WebApp.View v, List<ChargeSummary> charges) throws IOException {
         v.download("bang-ke-phai-thu.csv", "text/csv; charset=utf-8", CsvExporter.bytes(
-                List.of("Mã", "Kỳ", "Căn hộ", "Chủ hộ", "Khoản thu", "Cách tính", "Số lượng", "Đơn giá", "Hạn nộp",
+                List.of("Mã", "Kỳ", "Căn hộ", "Người liên hệ", "Khoản thu", "Cách tính", "Số lượng", "Đơn giá", "Hạn nộp",
                         "Phải thu", "Đã thu", "Còn nợ", "Trạng thái"),
                 charges.stream().map(c -> csvRow(PaymentQr.reference(c.id()), c.period(), c.apartmentCode(), c.householdName(),
                         c.feeName(), calculation(c), c.quantity(), c.unitPrice(), c.dueDate(), c.amount(), c.paid(),
@@ -368,6 +371,9 @@ public final class BillingPages {
             }
             return section(title, "<p>Sẽ tạo " + preview.chargeCount() + " khoản cho " + preview.apartments().size()
                     + " căn hộ. Hạn nộp %1$td/%1$tm/%1$tY.</p>".formatted(due)
+                    + "<p>Số nhân khẩu tính phí tại thời điểm phát hành: <strong>" + preview.residentCount()
+                    + "</strong>. Mốc này đếm nhân khẩu chưa chuyển đi, kể cả đang tạm vắng; "
+                    + "phát hành lại kỳ cũ dùng số hiện tại.</p>"
                     + "<p><strong>Tổng phải thu trước bù trừ " + money(preview.totalAmount()) + "</strong></p>"
                     + (id == null ? "" : "<h3>Căn hộ bổ sung</h3><ul class=\"floor\"" + WebHtml.PAGINATE + " aria-label=\"Căn hộ bổ sung\">"
                             + preview.apartments().stream().map(code -> "<li>" + text(code) + "</li>").collect(Collectors.joining()) + "</ul>")
@@ -410,7 +416,8 @@ public final class BillingPages {
         ChargeSummary first = charges.getFirst();
         BigDecimal due = charges.stream().map(ChargeSummary::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal paid = charges.stream().map(ChargeSummary::paid).reduce(BigDecimal.ZERO, BigDecimal::add);
-        String instructions = due.compareTo(paid) > 0 ? "<p>" + text(PaymentQr.bankInformation()) + "<br>"
+        String instructions = first.closed() ? "<p>" + text(ResidentNotice.CLOSED_PERIOD) + "</p>"
+                : due.compareTo(paid) > 0 ? "<p>" + text(PaymentQr.bankInformation()) + "<br>"
                 + text(ResidentNotice.TRANSFER_GUIDANCE) + "</p>" : "";
         return "<div class=\"invoice\">" + section("Thông báo thu phí BlueMoon", "<p>Căn hộ "
                 + text(first.apartmentCode()) + " · " + text(first.householdName()) + "</p>"
@@ -445,13 +452,14 @@ public final class BillingPages {
             if (user.role() == RESIDENT && !collecting) {
                 actions.add(link("/payments?chargeId=" + c.id(), "Xem giao dịch"));
             }
-            if (c.balance().signum() > 0) {
+            if (!c.closed() && c.balance().signum() > 0) {
                 if (user.role() == ACCOUNTANT) actions.add(link("/payments?chargeId=" + c.id(), "Ghi nhận thanh toán"));
                 if (user.role() == RESIDENT) actions.add(link("/transfers?chargeId=" + c.id(), "Chuyển khoản"));
             }
-            String name = PaymentQr.reference(c.id()) + " · " + c.feeName();
+            String name = c.closed() ? c.feeName() : PaymentQr.reference(c.id()) + " · " + c.feeName();
             String item = invoice ? "<div>" + text(name) + "</div>" + calculationDetail(c)
                     : details(name, calculationDetail(c)) + "<small>" + text(formula(c)) + "</small>";
+            if (c.closed()) item += "<p>" + text(ResidentNotice.CLOSED_PERIOD) + "</p>";
             String action = invoice ? String.join(" · ", actions)
                     : "<button type=\"button\" popovertarget=\"actions-" + c.id() + "\" aria-label=\"Thao tác cho căn "
                     + text(c.apartmentCode()) + ", " + text(name) + "\">•••</button>"
@@ -543,7 +551,8 @@ public final class BillingPages {
             default -> throw new IllegalArgumentException("Chọn tình trạng nợ.");
         };
         var criteria = new CollectionService.DebtFilter(periodId, from, to, status, v.get("q"), age, today);
-        var headers = List.of("Kỳ", "Căn hộ", "Chủ hộ", "Tầng", "Hạn nộp", "Phải thu", "Đã thu", "Còn nợ", "Tiền nộp trước", "Trạng thái");
+        var headers = List.of("Kỳ", "Căn hộ", "Người liên hệ", "Tầng", "Hạn nộp", "Phải thu", "Đã thu", "Còn nợ",
+                "Dư hiện tại của căn (không cộng theo kỳ)", "Trạng thái");
         if ("csv".equals(v.get("format"))) {
             var debts = collection.exportDebts(v.user(), criteria);
             v.download("cong-no.csv", "text/csv; charset=utf-8", CsvExporter.bytes(headers, debts.stream()
@@ -552,35 +561,58 @@ public final class BillingPages {
                             CHARGE_STATUSES.get(d.status()) + (d.isOverdue(today, 0) ? " · Quá hạn" : ""))).toList()));
             return "";
         }
+        if ("credits".equals(v.get("format"))) {
+            var credits = collection.apartmentCredits(v.user(), criteria);
+            v.download("du-nop-truoc-theo-can.csv", "text/csv; charset=utf-8", CsvExporter.bytes(
+                    List.of("Căn hộ", "Người liên hệ", "Tầng", "Dư nộp trước hiện tại (đ)"), credits.stream()
+                            .map(c -> csvRow(c.apartmentCode(), c.householdName(), c.floor(), c.creditBalance())).toList()));
+            return "";
+        }
         int page = pageIndex(v, "page");
         var debts = collection.debtPage(v.user(), criteria, page, PAGE_SIZE);
+        var credits = collection.apartmentCredits(v.user(), criteria);
         var total = debts.summary();
         String summary = "<p>Toàn bộ kết quả: phải thu " + money(total.totalDue()) + ", đã thu " + money(total.paid())
                 + ", còn nợ " + money(total.balance()) + ".</p><p>Đã thu đủ " + total.complete() + "/" + total.billed()
-                + " lượt hộ phát sinh phí, còn nợ " + total.outstanding() + " lượt hộ.</p>";
+                + " lượt hộ phát sinh phí, còn nợ " + total.outstanding() + " lượt hộ.</p>"
+                + "<p class=\"muted\">Cột Dư hiện tại của căn lặp trên từng kỳ và không cộng theo kỳ. "
+                + "Bảng dư nộp trước bên dưới hiển thị mỗi căn một dòng.</p>";
+        String creditQuery = "/debts?format=credits";
+        for (String name : List.of("q", "floorFrom", "floorTo")) {
+            if (!v.get(name).isBlank()) {
+                creditQuery += "&" + name + "=" + java.net.URLEncoder.encode(v.get(name), java.nio.charset.StandardCharsets.UTF_8);
+            }
+        }
         return section("Công nợ theo hộ", filter + summary
                 + pager(v, "/debts", "page", page, total.total(), "periodId", "q", "floorFrom", "floorTo", "status", "overdue")
                 + WebHtml.fixedTable("Công nợ theo hộ và kỳ thu", headers,
                 debts.rows().stream().map(d -> List.of(text(d.period()), text(d.apartmentCode()), text(d.householdName()), text(d.floor()),
                         text(d.dueDate()), money(d.totalDue()), money(d.paid()), money(d.balance()), money(d.creditBalance()),
-                        text(CHARGE_STATUSES.get(d.status()) + (d.isOverdue(today, 0) ? " · Quá hạn" : "")))).toList()));
+                        text(CHARGE_STATUSES.get(d.status()) + (d.isOverdue(today, 0) ? " · Quá hạn" : "")))).toList()))
+                + section("Dư nộp trước hiện tại theo căn", "<p>Dư hiện tại của căn, không cộng theo kỳ. "
+                        + link(creditQuery, "Xuất dư nộp trước theo căn (CSV)") + "</p>"
+                        + (credits.isEmpty() ? "<p class=\"empty\">Không có căn hộ nào có dư nộp trước.</p>"
+                        : WebHtml.fixedTable("Dư nộp trước hiện tại theo căn",
+                        List.of("Căn hộ", "Người liên hệ", "Tầng", "Dư nộp trước hiện tại"), credits.stream()
+                        .map(c -> List.of(text(c.apartmentCode()), text(c.householdName()), text(c.floor()),
+                                money(c.creditBalance()))).toList())));
     }
 
     private String payments(WebApp.View v) throws SQLException, IOException {
         var headers = List.of("Phiếu thu", "Căn hộ", "Khoản thu", "Kỳ", "Ngày thu", "Người nộp", "Số tiền thu",
-                "Đã cấn trừ", "Hình thức", "Mã giao dịch", "Chủ hộ", "Nộp dư", "Ghi chú", "Người ghi nhận");
-        List<PaymentRecord> payments = collection.payments(v.user(), v.get("q"));
-        if (v.checked("today")) {
-            LocalDate today = LocalDate.now(VIETNAM);
-            payments = payments.stream().filter(p -> p.paidAt().toLocalDate().equals(today)).toList();
-        }
+                "Đã cấn trừ", "Hình thức", "Mã giao dịch", "Người liên hệ", "Nộp dư", "Ghi chú", "Người ghi nhận");
+        boolean todayOnly = v.checked("today");
         if ("csv".equals(v.get("format"))) {
-            v.download("lich-su-thu.csv", "text/csv; charset=utf-8", CsvExporter.bytes(headers, payments.stream()
+            var exported = collection.exportPayments(v.user(), v.get("q"), todayOnly);
+            v.download("lich-su-thu.csv", "text/csv; charset=utf-8", CsvExporter.bytes(headers, exported.stream()
                     .map(p -> csvRow("PT-" + p.id(), p.apartmentCode(), p.feeName(), p.period(), p.paidAt().toLocalDate(),
                             p.payerName(), p.amount(), p.appliedAmount(), METHODS.get(p.method()), p.reference(),
                             p.householdName(), p.amount().subtract(p.appliedAmount()), p.note(), p.recordedBy())).toList()));
             return "";
         }
+        int page = pageIndex(v, "page");
+        var paymentPage = collection.paymentPage(v.user(), v.get("q"), todayOnly, page, PAGE_SIZE);
+        List<PaymentRecord> payments = paymentPage.rows();
         Long chargeId = v.optionalId("chargeId");
         String chargeSection = "";
         if (chargeId != null && v.user().role() == ACCOUNTANT) {
@@ -597,19 +629,30 @@ public final class BillingPages {
                             text(p.fromCredit() ? "Tiền nộp trước" : "Thu trực tiếp"))).toList()));
         }
         String receiptAction = v.user().role() == ACCOUNTANT ? "Xử lý phiếu thu PT-" : "Lịch sử xử lý PT-";
+        var tableHeaders = new java.util.ArrayList<>(headers);
+        tableHeaders.add("Chi tiết");
         String history = filter("/payments", input("q", "Tìm giao dịch", "search", v.get("q"), false)
-                + WebHtml.check("today", "Chỉ phiếu thu hôm nay", v.checked("today")), true)
-                + (payments.isEmpty() ? "" : "<form id=\"receipts\" method=\"get\" action=\"/payments/receipts\">"
+                + WebHtml.check("today", "Chỉ phiếu thu hôm nay", todayOnly), true)
+                + pager(v, "/payments", "page", page, paymentPage.total(), "q", "today")
+                + (paymentPage.total() == 0 ? "" : "<form id=\"receipts\" method=\"get\" action=\"/payments/receipts\" data-receipt-selection>"
                     + "<button type=\"submit\" class=\"secondary\">Tải biên lai đã chọn (PDF)</button>Chọn từ 1 đến 128 phiếu thu để tải và in.</form>")
-                + table("Lịch sử phiếu thu", headers, payments.stream().map(p -> {
+                + WebHtml.fixedTable("Lịch sử phiếu thu", tableHeaders, payments.stream().map(p -> {
                     String receipt = "/payments/receipt?paymentId=" + p.id();
-                    String actions = "<input class=\"screen-only\" type=\"checkbox\" form=\"receipts\" name=\"receipt_" + p.id()
-                            + "\" aria-label=\"Chọn phiếu thu PT-" + p.id() + "\"> "
+                    String actions = "<input class=\"screen-only receipt-select\" type=\"checkbox\" form=\"receipts\" name=\"receipt_" + p.id()
+                            + "\" data-receipt-id=\"" + p.id() + "\" aria-label=\"Chọn phiếu thu PT-" + p.id() + "\"> "
                             + link(receipt, receiptAction + p.id()) + "<br>" + link(receipt + "&format=pdf", "Tải PDF PT-" + p.id(), "screen-only");
-                    return List.of(actions, text(p.apartmentCode()), text(p.feeName()), text(p.period()), text(p.paidAt().toLocalDate()),
-                            text(p.payerName()), money(p.amount()), money(p.appliedAmount()), text(METHODS.get(p.method())),
-                            text(p.reference()), text(p.householdName()), money(p.amount().subtract(p.appliedAmount())),
-                            text(p.note()), text(p.recordedBy()));
+                    String detail = "<details><summary>Chi tiết PT-" + p.id() + "</summary>"
+                            + "<p>Khoản thu: " + text(p.feeName()) + "</p><p>Kỳ: " + text(p.period())
+                            + "</p><p>Người nộp: " + text(p.payerName()) + "</p><p>Đã cấn trừ: " + money(p.appliedAmount())
+                            + "</p><p>Mã giao dịch: " + text(p.reference()) + "</p><p>Người liên hệ: " + text(p.householdName())
+                            + "</p><p>Nộp dư: " + money(p.amount().subtract(p.appliedAmount())) + "</p><p>Ghi chú: " + text(p.note())
+                            + "</p><p>Người ghi nhận: " + text(p.recordedBy()) + "</p></details>";
+                    var row = new java.util.ArrayList<>(List.of(actions, text(p.apartmentCode()), text(p.feeName()), text(p.period()),
+                            text(p.paidAt().toLocalDate()), text(p.payerName()), money(p.amount()), money(p.appliedAmount()),
+                            text(METHODS.get(p.method())), text(p.reference()), text(p.householdName()),
+                            money(p.amount().subtract(p.appliedAmount())), text(p.note()), text(p.recordedBy())));
+                    row.add(detail);
+                    return List.copyOf(row);
                 }).toList());
         return chargeSection + section("Lịch sử phiếu thu", history)
                 + (v.user().role() == RESIDENT ? annualStatement(v) : "");
@@ -618,6 +661,7 @@ public final class BillingPages {
     private static String paymentForm(WebApp.View v, ChargeSummary charge) {
         String summary = "<p>" + text(charge.apartmentCode()) + " · " + text(charge.feeName()) + "</p><p>Kỳ "
                 + text(charge.period()) + " · Còn nợ " + money(charge.balance()) + "</p>";
+        if (charge.closed()) return section("Ghi nhận thu", summary + text(ResidentNotice.CLOSED_PERIOD));
         if (charge.balance().signum() <= 0) return section("Ghi nhận thu", summary + "<p>Khoản thu đã hết nợ.</p>");
         return section("Ghi nhận thu", summary + v.form("/payments/record", "Lưu phiếu thu",
                 hidden("chargeId", charge.id()) + hidden("expectedBalance", charge.balance().toPlainString())
@@ -626,7 +670,7 @@ public final class BillingPages {
                 + input("paidOn", "Ngày thu", "date", LocalDate.now(VIETNAM), true)
                 + select("method", "Hình thức", PaymentMethod.CASH, METHODS, true)
                 + input("reference", "Mã giao dịch", "text", "BM-" + UUID.randomUUID(), true)
-                + "<p>Với chuyển khoản, thay mã mặc định bằng mã giao dịch ngân hàng.</p>" + area("note", "Ghi chú", "", false)
+                + "<p>Với chuyển khoản, nhập mã giao dịch ngân hàng.</p>" + area("note", "Ghi chú", "", false)
                 + WebHtml.check("credit", "Nếu thu vượt số còn nợ, xác nhận lưu phần dư làm tiền nộp trước", false)));
     }
 
@@ -668,7 +712,7 @@ public final class BillingPages {
         String download = "<p><a href=\"/payments/receipt?paymentId=" + paymentId
                 + "&amp;format=pdf\">Tải biên lai PDF</a></p>";
         String html = section("Phiếu thu #" + payment.id(), download + WebHtml.fixedTable("Chi tiết phiếu thu PT-" + paymentId, List.of("Nội dung", "Chi tiết"), List.of(
-                List.of("Căn hộ", text(payment.apartmentCode())), List.of("Chủ hộ", text(payment.householdName())),
+                List.of("Căn hộ", text(payment.apartmentCode())), List.of("Người liên hệ", text(payment.householdName())),
                 List.of("Khoản thu", text(payment.feeName())), List.of("Kỳ thu", text(payment.period())),
                 List.of("Người nộp", text(payment.payerName())), List.of("Ngày thu", text(payment.paidAt().toLocalDate())),
                 List.of("Số tiền gốc", money(payment.amount())), List.of("Đã cấn trừ", money(payment.appliedAmount())),
@@ -731,7 +775,7 @@ public final class BillingPages {
         var records = contributions.list(v.user(), fundId);
         if ("csv".equals(v.get("format"))) {
             v.download("dong-gop.csv", "text/csv; charset=utf-8", CsvExporter.bytes(
-                    List.of("Ngày nhận", "Căn hộ", "Chủ hộ", "Khoản đóng góp", "Số tiền", "Hình thức", "Mã giao dịch", "Ghi chú", "Người ghi nhận"),
+                    List.of("Ngày nhận", "Căn hộ", "Người liên hệ", "Khoản đóng góp", "Số tiền", "Hình thức", "Mã giao dịch", "Ghi chú", "Người ghi nhận"),
                     records.stream().map(c -> csvRow(c.receivedOn(), c.apartmentCode(), c.householdName(), c.feeName(),
                             c.amount(), METHODS.get(c.method()), c.reference(), c.note(), c.recordedBy())).toList()));
             return "";
@@ -784,19 +828,21 @@ public final class BillingPages {
         boolean resident = v.user().role() == RESIDENT;
         String html = "";
         if (resident) {
-            List<ChargeSummary> open = collection.charges(v.user(), null, "", null, true, AppRepository.ChargeOrder.DEFAULT).rows();
+            var outstanding = collection.charges(v.user(), null, "", null, true, AppRepository.ChargeOrder.DEFAULT).rows();
             Long chargeId = v.optionalId("chargeId");
             if (chargeId == null) {
-                html = section("Chuyển khoản", open.isEmpty() ? "<p>Không có khoản thu còn nợ.</p>"
+                var open = outstanding.stream().filter(c -> !c.closed()).toList();
+                html = outstanding.stream().filter(ChargeSummary::closed).map(BillingPages::lockedDebt).collect(java.util.stream.Collectors.joining());
+                html += section("Chuyển khoản", open.isEmpty() ? "<p>Không có khoản thu đang mở còn nợ.</p>"
                         : "<form method=\"get\" action=\"/transfers\">"
                         + select("chargeId", "Khoản thu", null, optionMap(open, ChargeSummary::id,
                                 c -> PaymentQr.reference(c.id()) + ", " + c.period() + ", " + c.feeName()
                                         + ", còn " + c.balance().toPlainString() + " đ"), true)
                         + "<button class=\"nowrap\" type=\"submit\">Xem hướng dẫn chuyển khoản</button></form>");
             } else {
-                ChargeSummary selected = open.stream().filter(c -> c.id() == chargeId).findFirst()
+                ChargeSummary selected = outstanding.stream().filter(c -> c.id() == chargeId).findFirst()
                         .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy khoản thu còn nợ."));
-                html = transferInstructions(selected) + section("Báo đã chuyển khoản", v.form("/transfers/submit", "Gửi thông tin",
+                html = selected.closed() ? lockedDebt(selected) : transferInstructions(selected) + section("Báo đã chuyển khoản", v.form("/transfers/submit", "Gửi thông tin",
                         hidden("chargeId", selected.id()) + input("amount", "Số tiền đã chuyển (đồng)", "text",
                                 selected.balance().stripTrailingZeros().toPlainString(), true)
                         + input("payerName", "Người chuyển", "text", v.user().displayName(), true)
@@ -810,7 +856,8 @@ public final class BillingPages {
                 String id = hidden("submissionId", t.id());
                 String bank = t.statement() == null ? "" : "<p>" + text(t.statement().label()) + "</p>"
                         + hidden("transaction", t.statement().transactionId());
-                actions = v.form("/transfers/confirm", "Xác nhận đã nhận tiền", id + bank)
+                actions = v.form("/transfers/confirm", "Xác nhận đã nhận tiền", id + bank
+                        + reviewAllocation(t.amount(), t.balance()))
                         + details("Từ chối", v.form("/transfers/reject", "Từ chối chuyển khoản", id + area("reason", "Lý do từ chối", "", true)));
             }
             return List.of(text(t.apartmentCode()), text(t.period()), text(t.feeName()), text(t.payerName()), text(t.transferredOn()),
@@ -822,6 +869,16 @@ public final class BillingPages {
         }).toList();
         return html + section("Đề nghị xác nhận chuyển khoản", table("Đề nghị xác nhận chuyển khoản", List.of("Căn hộ", "Kỳ", "Khoản thu", "Người chuyển",
                 "Ngày chuyển", "Số tiền", "Mã giao dịch", "Trạng thái", "Ghi chú duyệt", "Thao tác"), rows));
+    }
+
+    private static String lockedDebt(ChargeSummary charge) {
+        return "<p>" + text(charge.period()) + " · " + text(charge.feeName()) + " · Còn nợ " + money(charge.balance())
+                + " · " + text(ResidentNotice.CLOSED_PERIOD) + "</p>";
+    }
+
+    static String reviewAllocation(BigDecimal amount, BigDecimal balance) {
+        return "<p>" + text(TransferSubmission.allocation(amount, balance)) + "</p>"
+                + hidden("expectedBalance", balance.toPlainString());
     }
 
     private static String transferInstructions(ChargeSummary charge) {

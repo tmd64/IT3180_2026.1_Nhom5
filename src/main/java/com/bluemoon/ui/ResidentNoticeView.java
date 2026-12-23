@@ -86,9 +86,9 @@ final class ResidentNoticeView extends VBox {
                 if (selected == composer) feedback.setText("");
             });
             run("Đang tải kỳ thu…", () -> services.billing().list(user), available -> {
-                periods.getItems().setAll(available);
+                periods.getItems().setAll(available.stream().filter(p -> !p.closed()).toList());
                 periods.getSelectionModel().selectFirst();
-                if (available.isEmpty()) feedback.setText("Chưa có kỳ thu.");
+                if (periods.getItems().isEmpty()) feedback.setText("Không có kỳ thu đang mở.");
                 else loadTargets("");
             });
         }
@@ -272,11 +272,7 @@ final class ResidentNoticeView extends VBox {
         history.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
         history.setPlaceholder(Ui.empty("Chưa có thông báo."));
         if (staff) history.getColumns().add(Ui.textColumn("Căn hộ", 78, 90, ResidentNotice::apartmentCode));
-        history.getColumns().add(Ui.textColumn("Thông báo", 160, 190, notice -> switch (notice.kind()) {
-            case FEE_NOTICE -> "Thông báo kỳ thu";
-            case DEBT_REMINDER -> "Nhắc nợ quá hạn";
-            case PAYMENT_RECEIVED -> "Đã nhận tiền · PT-" + notice.paymentId();
-        }));
+        history.getColumns().add(Ui.textColumn("Thông báo", 160, 190, ResidentNotice::label));
         history.getColumns().add(Ui.periodColumn("Kỳ thu", 80, 95, ResidentNotice::period));
         var amount = Ui.<ResidentNotice>moneyColumn("Số tiền lúc gửi", ResidentNotice::amount);
         amount.setPrefWidth(140);

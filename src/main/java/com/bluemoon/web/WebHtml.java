@@ -30,14 +30,31 @@ final class WebHtml {
     }
 
     static String input(String name, String label, String type, Object value, boolean required) {
+        return input(name, label, type, value, required, 0, 0, false);
+    }
+
+    static String input(String name, String label, String type, Object value, boolean required,
+                        int minLength, int maxLength, boolean autofocus) {
         String step = "number".equals(type) ? " step=\"any\"" : "";
         return "<label>" + text(label) + "<input name=\"" + text(name) + "\" type=\"" + text(type)
-                + "\" value=\"" + text(value) + "\"" + step + (required ? " required" : "") + "></label>";
+                + "\" value=\"" + text(value) + "\"" + step + (required ? " required" : "")
+                + length(minLength, maxLength) + (autofocus ? " autofocus" : "") + "></label>";
     }
 
     static String area(String name, String label, Object value, boolean required) {
+        return area(name, label, value, required, 0, 0, false);
+    }
+
+    static String area(String name, String label, Object value, boolean required,
+                       int minLength, int maxLength, boolean autofocus) {
         return "<label>" + text(label) + "<textarea name=\"" + text(name) + "\" rows=\"3\""
-                + (required ? " required" : "") + ">" + text(value) + "</textarea></label>";
+                + (required ? " required" : "") + length(minLength, maxLength)
+                + (autofocus ? " autofocus" : "") + ">" + text(value) + "</textarea></label>";
+    }
+
+    private static String length(int minLength, int maxLength) {
+        return (minLength > 0 ? " minlength=\"" + minLength + "\"" : "")
+                + (maxLength > 0 ? " maxlength=\"" + maxLength + "\"" : "");
     }
 
     static String hidden(String name, Object value) {

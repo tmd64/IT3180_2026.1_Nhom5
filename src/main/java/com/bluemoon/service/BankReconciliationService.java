@@ -52,7 +52,7 @@ public final class BankReconciliationService {
         try (var reader = Files.newBufferedReader(source)) {
             reader.mark(1);
             if (reader.read() != '﻿') reader.reset();
-            return importRows(user, readStatement(reader));
+            return repository.importRows(readStatement(reader), user.id());
         }
     }
 
@@ -63,21 +63,27 @@ public final class BankReconciliationService {
                 throw new IllegalArgumentException("Tiêu đề CSV phải là " + String.join(",", STATEMENT_HEADER));
             }
             var rows = new ArrayList<Input>();
+            var errors = new ArrayList<String>();
             for (var record : parser) {
-                if (rows.size() == MAX_ROWS) throw new IllegalArgumentException("Mỗi lần nhập tối đa 2.000 giao dịch.");
+                long index = record.getRecordNumber();
+                if (index > MAX_ROWS) throw new IllegalArgumentException("Mỗi lần nhập tối đa 2.000 giao dịch.");
                 if (!record.isConsistent()) {
-                    throw new IllegalArgumentException("Giao dịch số " + record.getRecordNumber() + " phải có 5 cột.");
+                    errors.add("Giao dịch số " + index + " phải có 5 cột.");
+                    continue;
                 }
                 try {
                     String amount = record.get("amount").strip();
                     if (!amount.matches("[0-9]{1,15}")) throw new NumberFormatException();
-                    rows.add(new Input(record.get("reference"), LocalDate.parse(record.get("date").strip()),
-                            new BigDecimal(amount), record.get("payer"), record.get("description")));
+                    rows.add(validate(new Input(record.get("reference"), LocalDate.parse(record.get("date").strip()),
+                            new BigDecimal(amount), record.get("payer"), record.get("description"))));
                 } catch (java.time.format.DateTimeParseException | NumberFormatException exception) {
-                    throw new IllegalArgumentException("Giao dịch số " + record.getRecordNumber()
-                            + " phải dùng ngày YYYY-MM-DD và số tiền nguyên VND.", exception);
+                    errors.add("Giao dịch số " + index + " phải dùng ngày YYYY-MM-DD và số tiền nguyên VND.");
+                } catch (IllegalArgumentException exception) {
+                    errors.add("Giao dịch số " + index + " — " + exception.getMessage());
                 }
             }
+            if (!errors.isEmpty()) throw new IllegalArgumentException(String.join("\n", errors));
+            if (rows.isEmpty()) throw new IllegalArgumentException("Sao kê không có giao dịch.");
             return rows;
         } catch (UncheckedIOException exception) {
             throw exception.getCause();
@@ -88,13 +94,15 @@ public final class BankReconciliationService {
         AccessRules.requireRole(user, Role.ACCOUNTANT);
         if (rows == null || rows.isEmpty()) throw new IllegalArgumentException("Sao kê không có giao dịch.");
         var validated = new ArrayList<Input>(rows.size());
-        for (Input row : rows) {
+        var errors = new ArrayList<String>();
+        for (int i = 0; i < rows.size(); i++) {
             try {
-                validated.add(validate(row));
+                validated.add(validate(rows.get(i)));
             } catch (IllegalArgumentException exception) {
-                throw new IllegalArgumentException("Giao dịch số " + (validated.size() + 1) + " — " + exception.getMessage(), exception);
+                errors.add("Giao dịch số " + (i + 1) + " — " + exception.getMessage());
             }
         }
+        if (!errors.isEmpty()) throw new IllegalArgumentException(String.join("\n", errors));
         return repository.importRows(validated, user.id());
     }
 
@@ -112,12 +120,22 @@ public final class BankReconciliationService {
         return repository.matchContribution(transactionId, user.id());
     }
 
+    public long linkReceipt(AppUser user, long transactionId, long receipt) throws SQLException {
+        AccessRules.requireRole(user, Role.ACCOUNTANT);
+        if (transactionId <= 0 || receipt <= 0) throw new IllegalArgumentException("Hãy chọn giao dịch và phiếu thu.");
+        return repository.linkReceipt(transactionId, receipt, user.id());
+    }
+
     public long match(AppUser user, long transactionId, long chargeId, BigDecimal expectedBalance) throws SQLException {
+        return match(user, transactionId, chargeId, expectedBalance, false);
+    }
+
+    public long match(AppUser user, long transactionId, long chargeId, BigDecimal expectedBalance, boolean separate) throws SQLException {
         AccessRules.requireRole(user, Role.ACCOUNTANT);
         if (transactionId <= 0 || chargeId <= 0 || expectedBalance == null || expectedBalance.signum() < 0) {
             throw new IllegalArgumentException("Hãy chọn giao dịch và khoản phải thu cần đối chiếu.");
         }
-        return repository.match(transactionId, chargeId, expectedBalance, user.id());
+        return repository.match(transactionId, chargeId, expectedBalance, user.id(), separate);
     }
 
     private static Input validate(Input row) {

@@ -285,6 +285,8 @@ final class ResidentView extends VBox {
         addRow(form, 4, "CCCD / CMND", nationalId);
         addRow(form, 5, "Quan hệ với chủ hộ", relationship);
         addRow(form, 6, "Ngày chuyển đến", moveIn);
+        var updateContact = new CheckBox("Cập nhật tên người liên hệ của căn hộ theo chủ hộ này");
+        form.add(updateContact, 1, 7);
         dialog.getDialogPane().setContent(form);
         dialog.getDialogPane().setMinWidth(540);
         Button saveButton = (Button) dialog.getDialogPane().lookupButton(save);
@@ -298,14 +300,15 @@ final class ResidentView extends VBox {
             Resident resident = new Resident(selected == null ? null : selected.resident().id(),
                     selectedApartment.id(), fullName.getText(), dateOfBirth.getValue(), gender.getValue(),
                     nationalId.getText(), relationship.getValue(), moveIn.getValue());
-            saveResident(dialog, save, resident, false);
+            saveResident(dialog, save, resident, false, updateContact.isSelected());
         });
         if (dialog.showAndWait().filter(save::equals).isPresent()) loadPage(pager.index());
     }
 
-    private void saveResident(Dialog<ButtonType> dialog, ButtonType save, Resident resident, boolean replaceHead) {
+    private void saveResident(Dialog<ButtonType> dialog, ButtonType save, Resident resident, boolean replaceHead,
+                              boolean updateContact) {
         Ui.submitInBackground(dialog, save, "Đang lưu hồ sơ…", () -> {
-            services.residents().save(user, resident, replaceHead);
+            services.residents().save(user, resident, replaceHead, updateContact);
             return null;
         }, ignored -> {}, failure -> {
             if (!replaceHead && failure instanceof HouseholdHeadExistsException conflict) {
@@ -317,7 +320,7 @@ final class ResidentView extends VBox {
                 ((Button) confirm.getDialogPane().lookupButton(ButtonType.OK)).setText("Thay đổi chủ hộ");
                 confirm.initOwner(dialog.getDialogPane().getScene().getWindow());
                 if (confirm.showAndWait().filter(ButtonType.OK::equals).isPresent()) {
-                    saveResident(dialog, save, resident, true);
+                    saveResident(dialog, save, resident, true, updateContact);
                 }
             } else {
                 Ui.error("Không lưu được hồ sơ nhân khẩu", failure);

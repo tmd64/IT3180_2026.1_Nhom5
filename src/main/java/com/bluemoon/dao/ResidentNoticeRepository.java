@@ -36,9 +36,10 @@ public final class ResidentNoticeRepository {
         try (var connection = database.openConnection(); var query = connection.prepareStatement("""
                 SELECT n.billing_period_id, COALESCE(n.period_snapshot, CONCAT(LPAD(p.period_month, 2, '0'), '/', p.period_year)) AS period,
                        n.apartment_code, n.kind, n.amount, COALESCE(n.due_date_snapshot, p.due_date) AS due_date,
-                       n.sent_epoch, u.display_name, n.payment_id, n.body_snapshot
+                       n.sent_epoch, u.display_name, n.payment_id, n.body_snapshot, p.closed
                 FROM (
-                    SELECT billing_period_id, apartment_id, apartment_code, kind, amount, sent_by,
+                    SELECT billing_period_id, apartment_id, apartment_code,
+                           IF(kind = 'FEE_NOTICE' AND delivery_key LIKE 'LATE%', 'FEE_ADJUSTMENT', kind) AS kind, amount, sent_by,
                            UNIX_TIMESTAMP(sent_at) AS sent_epoch, NULL AS payment_id, id AS event_id,
                            period_snapshot, due_date_snapshot, body_snapshot
                     FROM resident_notices rn
@@ -66,12 +67,19 @@ public final class ResidentNoticeRepository {
                             result.getString("apartment_code"), Kind.valueOf(result.getString("kind")),
                             result.getBigDecimal("amount"), result.getObject("due_date", LocalDate.class),
                             Instant.ofEpochSecond(result.getLong("sent_epoch")), result.getString("display_name"),
-                            result.getObject("payment_id", Long.class), "FEE_NOTICE".equals(result.getString("kind"))
-                                    ? feeBody(result) : result.getString("body_snapshot")));
+                            result.getObject("payment_id", Long.class), noticeBody(result, apartmentId != null)));
                 }
             }
             return notices;
         }
+    }
+
+    private static String noticeBody(ResultSet row, boolean resident) throws SQLException {
+        Kind kind = Kind.valueOf(row.getString("kind"));
+        String body = kind == Kind.FEE_NOTICE ? feeBody(row) : row.getString("body_snapshot");
+        if (!resident || !row.getBoolean("closed") || kind == Kind.PAYMENT_RECEIVED) return body;
+        return body == null ? ResidentNotice.CLOSED_PERIOD
+                : ResidentNotice.CLOSED_PERIOD + "\n" + body.replace(ResidentNotice.TRANSFER_GUIDANCE, "");
     }
 
     private static String feeBody(ResultSet row) throws SQLException {
@@ -196,7 +204,7 @@ public final class ResidentNoticeRepository {
                         AND u.active AND NULLIF(TRIM(u.email), '') IS NOT NULL
                         AND NOT EXISTS (SELECT 1 FROM household_handovers h WHERE h.apartment_id = n.apartment_id AND n.id <= h.last_notice)
                     WHERE n.billing_period_id = ? AND n.apartment_id = ? AND n.kind = 'FEE_NOTICE'
-                        AND n.delivery_key = 'ISSUED'
+                        ORDER BY n.id
                     """); var enqueue = connection.prepareStatement("""
                     INSERT INTO resident_notice_emails(notice_id, recipient_id, address, queued_by, status, finished_at)
                     SELECT ?, ?, ?, ?, ?, IF(?, CURRENT_TIMESTAMP, NULL) FROM DUAL WHERE NOT EXISTS (
@@ -268,7 +276,7 @@ public final class ResidentNoticeRepository {
                     LEFT JOIN app_users u ON u.id = e.recipient_id AND u.apartment_id = n.apartment_id
                         AND u.role = 'RESIDENT' AND u.active AND CAST(u.email AS BINARY) = CAST(e.address AS BINARY)
                         AND NOT EXISTS (SELECT 1 FROM household_handovers h WHERE h.apartment_id = n.apartment_id AND n.id <= h.last_notice)
-                    WHERE e.status = 'QUEUED' ORDER BY e.id LIMIT 1 FOR UPDATE OF e SKIP LOCKED
+                    WHERE e.status = 'QUEUED' AND NOT p.closed ORDER BY e.id LIMIT 1 FOR UPDATE OF e SKIP LOCKED
                     """); var row = query.executeQuery()) {
                 if (!row.next()) return Optional.empty();
                 long id = row.getLong("id");
@@ -308,10 +316,11 @@ public final class ResidentNoticeRepository {
     private static List<Candidate> selectedCandidates(Connection connection, long periodId, Set<Long> apartmentIds,
                                                        Kind kind, LocalDate today) throws SQLException {
         // A period row exists even before the first notice or email for that period.
-        try (var lock = connection.prepareStatement("SELECT id FROM billing_periods WHERE id = ? FOR UPDATE")) {
+        try (var lock = connection.prepareStatement("SELECT id, closed FROM billing_periods WHERE id = ? FOR UPDATE")) {
             lock.setLong(1, periodId);
             try (var period = lock.executeQuery()) {
                 if (!period.next()) return List.of();
+                if (period.getBoolean("closed")) throw new IllegalStateException(ResidentNotice.CLOSED_PERIOD);
             }
         }
         return candidates(connection, periodId, kind, today).stream()
@@ -386,7 +395,7 @@ public final class ResidentNoticeRepository {
                 FROM charges c JOIN apartments a ON a.id = c.apartment_id
                 JOIN billing_periods p ON p.id = c.billing_period_id
                 JOIN fee_types f ON f.id = c.fee_type_id
-                WHERE (? IS NULL OR p.id = ?) AND %s
+                WHERE NOT p.closed AND (? IS NULL OR p.id = ?) AND %s
                 ORDER BY a.code, a.id, p.id, f.name, c.id
                 """.formatted(AppRepository.chargePaidSql("c.id"), fee ? "p.issue_date <= ?" : "p.due_date < ?");
         var rows = new ArrayList<Candidate>();
@@ -429,9 +438,59 @@ public final class ResidentNoticeRepository {
         return rows;
     }
 
+    static void lateFeeAdjustment(Connection connection, long period, long charge, BigDecimal fee, long actor)
+            throws SQLException {
+        // The posted charge uniquely identifies the decision. Keep the original snapshot and its audience.
+        try (var query = connection.prepareStatement("""
+                SELECT n.id, n.apartment_id, n.apartment_code,
+                       COALESCE(n.period_snapshot, CONCAT(LPAD(p.period_month, 2, '0'), '/', p.period_year)) AS period_snapshot,
+                       COALESCE(n.due_date_snapshot, p.due_date) AS due_date_snapshot,
+                       (SELECT SUM(c.amount - %s) FROM charges c
+                        WHERE c.billing_period_id = n.billing_period_id AND c.apartment_id = n.apartment_id) AS balance
+                FROM resident_notices n JOIN charges added ON added.apartment_id = n.apartment_id AND added.id = ?
+                JOIN billing_periods p ON p.id = n.billing_period_id
+                WHERE n.billing_period_id = ? AND n.kind = 'FEE_NOTICE' AND n.delivery_key = 'ISSUED'
+                  AND NOT EXISTS (SELECT 1 FROM household_handovers h WHERE h.apartment_id = n.apartment_id AND n.id <= h.last_notice)
+                """.formatted(AppRepository.chargePaidSql("c.id")))) {
+            query.setLong(1, charge);
+            query.setLong(2, period);
+            try (var row = query.executeQuery()) {
+                if (!row.next()) return;
+                var target = new Target(row.getLong("apartment_id"), row.getString("apartment_code"), "", row.getBigDecimal("balance"));
+                var format = java.text.NumberFormat.getIntegerInstance(java.util.Locale.forLanguageTag("vi-VN"));
+                String body = "Điều chỉnh thu phí căn " + target.apartmentCode() + " · Kỳ " + row.getString("period_snapshot")
+                        + " · Lãi chậm nộp BM" + charge
+                        + " +" + format.format(fee) + " VND\nTổng còn phải nộp mới trong kỳ " + format.format(target.amount()) + " VND";
+                var adjustment = new Candidate(period, target, row.getString("period_snapshot"),
+                        row.getObject("due_date_snapshot", LocalDate.class), body);
+                String key = "LATE" + charge;
+                if (insert(connection, List.of(adjustment), Kind.FEE_NOTICE, key, actor) == 0) return;
+                try (var email = connection.prepareStatement("""
+                        INSERT INTO resident_notice_emails(notice_id, recipient_id, address, queued_by, status, finished_at)
+                        SELECT DISTINCT n.id, u.id, u.email, ?, IF(e.status='SIMULATED','SIMULATED','QUEUED'),
+                               IF(e.status='SIMULATED',CURRENT_TIMESTAMP,NULL)
+                        FROM resident_notice_emails e JOIN app_users u ON u.id = e.recipient_id
+                        JOIN resident_notices n ON n.apartment_id = u.apartment_id
+                        WHERE e.notice_id = ? AND e.status <> 'FAILED' AND u.active AND u.role = 'RESIDENT'
+                          AND BINARY u.email = BINARY e.address AND n.billing_period_id = ? AND n.delivery_key = ?
+                        """)) {
+                    email.setLong(1, actor);
+                    email.setLong(2, row.getLong("id"));
+                    email.setLong(3, period);
+                    email.setString(4, key);
+                    email.executeUpdate();
+                }
+            }
+        }
+    }
+
     private static int insert(Connection connection, List<Candidate> candidates, Kind kind, LocalDate today, Long senderId)
             throws SQLException {
-        String deliveryKey = kind == Kind.FEE_NOTICE ? "ISSUED" : today.toString();
+        return insert(connection, candidates, kind, kind == Kind.FEE_NOTICE ? "ISSUED" : today.toString(), senderId);
+    }
+
+    private static int insert(Connection connection, List<Candidate> candidates, Kind kind, String deliveryKey, Long senderId)
+            throws SQLException {
         try (var insert = connection.prepareStatement("""
                 INSERT INTO resident_notices(billing_period_id, apartment_id, apartment_code, kind, delivery_key, amount,
                                              sent_by, period_snapshot, due_date_snapshot, body_snapshot)

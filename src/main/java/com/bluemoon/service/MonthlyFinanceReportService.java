@@ -7,6 +7,7 @@ import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.BillingPeriod;
 import com.bluemoon.model.Domain.ChargeSummary;
 import com.bluemoon.model.Domain.ContributionRecord;
+import com.bluemoon.model.Domain.FeeCash;
 import com.bluemoon.model.Domain.PaymentRecord;
 import com.bluemoon.model.Domain.Role;
 import com.bluemoon.model.Expense;
@@ -53,50 +54,88 @@ public final class MonthlyFinanceReportService {
                 .filter(item -> item.year() == month.getYear() && item.month() == month.getMonthValue())
                 .findFirst().orElse(null);
         List<ChargeSummary> charges = period == null ? List.of() : repository.listCharges(period.id(), "");
-        return summarize(month, charges, repository.paymentCashByFeeForMonth(month), repository.listContributions(),
+        Map<String, String> cashLabels = new LinkedHashMap<>();
+        Map<String, BigDecimal> cashByFee = new LinkedHashMap<>();
+        for (FeeCash cash : repository.paymentCashByFeeForMonth(month)) {
+            String key = feeKey(cash.feeTypeId(), cash.feeName());
+            cashLabels.put(key, feeLabel(cash.feeCode(), cash.feeName()));
+            cashByFee.merge(key, cash.amount(), BigDecimal::add);
+        }
+        Map<String, String> contributionLabels = new LinkedHashMap<>();
+        Map<String, BigDecimal> contributionsByFund = new LinkedHashMap<>();
+        for (ContributionRecord record : repository.listContributions()) {
+            if (!YearMonth.from(record.receivedOn()).equals(month)) continue;
+            String key = feeKey(record.feeTypeId(), record.feeName());
+            contributionLabels.put(key, feeLabel(record.feeCode(), record.feeName()));
+            contributionsByFund.merge(key, record.amount(), BigDecimal::add);
+        }
+        return build(month, charges, cashLabels, cashByFee, contributionLabels, contributionsByFund,
                 expenses.listExpenses(month.atDay(1), month.atEndOfMonth()));
     }
 
     static MonthlyFinanceReport summarize(YearMonth month, List<ChargeSummary> charges,
                                           List<PaymentRecord> payments, List<ContributionRecord> contributions,
                                           List<Expense> expenses) {
-        Map<String, BigDecimal> cashByFee = new TreeMap<>();
+        Map<String, String> cashLabels = new LinkedHashMap<>();
+        Map<String, BigDecimal> cashByFee = new LinkedHashMap<>();
         payments.stream().filter(payment -> YearMonth.from(payment.paidAt()).equals(month))
-                .forEach(payment -> cashByFee.merge(payment.feeName(), payment.amount(), BigDecimal::add));
-        return summarize(month, charges, cashByFee, contributions, expenses);
+                .forEach(payment -> {
+                    String key = feeKey(payment.feeTypeId(), payment.feeName());
+                    cashLabels.put(key, feeLabel(payment.feeCode(), payment.feeName()));
+                    cashByFee.merge(key, payment.amount(), BigDecimal::add);
+                });
+        Map<String, String> contributionLabels = new LinkedHashMap<>();
+        Map<String, BigDecimal> contributionsByFund = new LinkedHashMap<>();
+        contributions.stream().filter(record -> YearMonth.from(record.receivedOn()).equals(month))
+                .forEach(record -> {
+                    String key = feeKey(record.feeTypeId(), record.feeName());
+                    contributionLabels.put(key, feeLabel(record.feeCode(), record.feeName()));
+                    contributionsByFund.merge(key, record.amount(), BigDecimal::add);
+                });
+        return build(month, charges, cashLabels, cashByFee, contributionLabels, contributionsByFund, expenses);
     }
 
-    private static MonthlyFinanceReport summarize(YearMonth month, List<ChargeSummary> charges,
-                                                  Map<String, BigDecimal> cashByFee,
-                                                  List<ContributionRecord> contributions, List<Expense> expenses) {
-        Map<String, BigDecimal> contributionsByFund = new TreeMap<>();
-        contributions.stream().filter(record -> YearMonth.from(record.receivedOn()).equals(month))
-                .forEach(record -> contributionsByFund.merge(record.feeName(), record.amount(), BigDecimal::add));
+    private static MonthlyFinanceReport build(YearMonth month, List<ChargeSummary> charges,
+                                              Map<String, String> cashLabels, Map<String, BigDecimal> cashByFee,
+                                              Map<String, String> contributionLabels,
+                                              Map<String, BigDecimal> contributionsByFund,
+                                              List<Expense> expenses) {
         Map<String, BigDecimal> expensesByCategory = new TreeMap<>();
         expenses.stream().filter(expense -> YearMonth.from(expense.date()).equals(month))
                 .forEach(expense -> expensesByCategory.merge(expense.category(), expense.amount(), BigDecimal::add));
-        Map<String, BigDecimal> dueByFee = new TreeMap<>();
-        Map<String, BigDecimal> recoveredByFee = new TreeMap<>();
+        Map<String, String> feeLabels = new LinkedHashMap<>();
+        Map<String, BigDecimal> dueByFee = new LinkedHashMap<>();
+        Map<String, BigDecimal> recoveredByFee = new LinkedHashMap<>();
         // Preserve ledger order, but never merge different apartments that reused a snapshot code.
         Map<Long, MonthlyFinanceReport.UnitDebt> byUnit = new LinkedHashMap<>();
         for (ChargeSummary charge : charges) {
             byUnit.merge(charge.apartmentId(), new MonthlyFinanceReport.UnitDebt(charge.apartmentCode(), charge.amount(), charge.paid()),
                     (a, b) -> new MonthlyFinanceReport.UnitDebt(a.code(), a.due().add(b.due()), a.recovered().add(b.recovered())));
-            dueByFee.merge(charge.feeName(), charge.amount(), BigDecimal::add);
-            recoveredByFee.merge(charge.feeName(), charge.paid(), BigDecimal::add);
+            String key = feeKey(charge.feeTypeId(), charge.feeName());
+            feeLabels.put(key, feeLabel(charge.feeCode(), charge.feeName()));
+            dueByFee.merge(key, charge.amount(), BigDecimal::add);
+            recoveredByFee.merge(key, charge.paid(), BigDecimal::add);
         }
 
         List<MonthlyFinanceReport.Detail> details = new ArrayList<>();
-        cashByFee.forEach((name, amount) -> details.add(new MonthlyFinanceReport.Detail(
-                "Thu phí", name, amount, null, null, null)));
-        contributionsByFund.forEach((name, amount) -> details.add(new MonthlyFinanceReport.Detail(
-                "Đóng góp", name, amount, null, null, null)));
+        cashByFee.forEach((key, amount) -> details.add(new MonthlyFinanceReport.Detail(
+                "Thu phí", cashLabels.getOrDefault(key, key), amount, null, null, null)));
+        contributionsByFund.forEach((key, amount) -> details.add(new MonthlyFinanceReport.Detail(
+                "Đóng góp", contributionLabels.getOrDefault(key, key), amount, null, null, null)));
         expensesByCategory.forEach((name, amount) -> details.add(new MonthlyFinanceReport.Detail(
                 "Chi phí", name, null, amount, null, null)));
-        dueByFee.forEach((name, amount) -> details.add(new MonthlyFinanceReport.Detail(
-                "Công nợ", name, null, null, amount, recoveredByFee.get(name))));
+        dueByFee.forEach((key, amount) -> details.add(new MonthlyFinanceReport.Detail(
+                "Công nợ", feeLabels.getOrDefault(key, key), null, null, amount, recoveredByFee.get(key))));
         return new MonthlyFinanceReport(total(cashByFee), total(expensesByCategory), total(contributionsByFund),
                 total(dueByFee), total(recoveredByFee), details, List.copyOf(byUnit.values()));
+    }
+
+    private static String feeKey(long feeTypeId, String feeName) {
+        return feeTypeId > 0 ? "id:" + feeTypeId : "name:" + feeName;
+    }
+
+    private static String feeLabel(String feeCode, String feeName) {
+        return feeCode == null || feeCode.isBlank() ? feeName : feeCode + " - " + feeName;
     }
 
     private static BigDecimal total(Map<String, BigDecimal> amounts) {

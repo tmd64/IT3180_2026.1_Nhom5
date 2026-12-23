@@ -52,9 +52,10 @@ public final class ApartmentService {
         if (apartment.areaM2() == null || apartment.areaM2().signum() <= 0 || apartment.areaM2().scale() > 2) {
             throw new IllegalArgumentException("Diện tích phải lớn hơn 0 và có tối đa 2 chữ số thập phân.");
         }
-        if (blank(apartment.householdName()) || blank(apartment.contactPhone())) {
-            throw new IllegalArgumentException("Cần nhập tên chủ hộ và số điện thoại liên hệ.");
+        if (blank(apartment.householdName())) {
+            throw new IllegalArgumentException("Cần nhập tên người liên hệ.");
         }
+        String contactPhone = ContactInfo.normalizeDirectoryPhone(apartment.contactPhone());
         if (apartment.moveInDate() == null || apartment.moveInDate().isAfter(LocalDate.now(VIETNAM))) {
             throw new IllegalArgumentException("Ngày nhận nhà không được lớn hơn ngày hiện tại.");
         }
@@ -71,7 +72,7 @@ public final class ApartmentService {
         }
         try {
             repository.saveApartment(new Apartment(apartment.id(), code, householdCode, apartment.areaM2(),
-                    apartment.householdName().trim(), apartment.contactPhone().trim(), apartment.moveInDate(),
+                    apartment.householdName().trim(), contactPhone, apartment.moveInDate(),
                     apartment.occupancyStatus(), apartment.active(), apartment.householdMoveInDate(), location));
         } catch (SQLException exception) {
             if ("23000".equals(exception.getSQLState())) {

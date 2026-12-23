@@ -101,6 +101,37 @@ class MonthlyFinanceReportTest {
                 .map(MonthlyFinanceReport.UnitDebt::outstanding).sorted().toList());
     }
 
+    @Test
+    void duplicateFeeTypeNamesStaySeparateByIdAndExportCodeWithName() {
+        var month = YearMonth.of(2026, 10);
+        var service = new ChargeSummary(1, 1, 1, "A101", "Hộ A", "Phí dịch vụ", "10/2026",
+                CalculationBasis.PER_M2, BigDecimal.ONE, vnd(100), vnd(100), vnd(40), vnd(60),
+                ChargeStatus.PARTIALLY_PAID, month.atEndOfMonth(), null, null, false, 1, "SERVICE");
+        var duplicate = new ChargeSummary(2, 1, 2, "A102", "Hộ B", "Phí dịch vụ", "10/2026",
+                CalculationBasis.PER_M2, BigDecimal.ONE, vnd(50), vnd(50), vnd(0), vnd(50),
+                ChargeStatus.UNPAID, month.atEndOfMonth(), null, null, false, 2, "NAME_QA");
+        var cash = new PaymentRecord(1, "A101", "Hộ A", "Phí dịch vụ", "10/2026",
+                LocalDateTime.of(2026, 10, 5, 9, 0), "Nguyễn An", vnd(40), vnd(40),
+                PaymentMethod.CASH, null, null, "Kế toán", 1, "SERVICE");
+        var extraCash = new PaymentRecord(2, "A102", "Hộ B", "Phí dịch vụ", "10/2026",
+                LocalDateTime.of(2026, 10, 6, 9, 0), "Nguyễn Bình", vnd(30), vnd(30),
+                PaymentMethod.CASH, null, null, "Kế toán", 2, "NAME_QA");
+        var report = MonthlyFinanceReportService.summarize(month, List.of(service, duplicate),
+                List.of(cash, extraCash), List.of(), List.of());
+
+        assertEquals(vnd(150), report.due());
+        assertEquals(vnd(40), report.recovered());
+        var details = report.details();
+        assertEquals(List.of("SERVICE - Phí dịch vụ", "NAME_QA - Phí dịch vụ"),
+                details.stream().filter(row -> row.group().equals("Thu phí")).map(MonthlyFinanceReport.Detail::name).toList());
+        assertEquals(vnd(70), details.stream().filter(row -> row.group().equals("Thu phí")).map(MonthlyFinanceReport.Detail::received)
+                .reduce(vnd(0), BigDecimal::add));
+        assertEquals(List.of("SERVICE - Phí dịch vụ", "NAME_QA - Phí dịch vụ"),
+                details.stream().filter(row -> row.group().equals("Công nợ")).map(MonthlyFinanceReport.Detail::name).toList());
+        assertEquals(vnd(100), details.stream().filter(row -> row.group().equals("Công nợ")).findFirst().orElseThrow().due());
+        assertEquals(vnd(50), details.stream().filter(row -> row.group().equals("Công nợ")).toList().get(1).due());
+    }
+
     private static ChargeSummary charge(long amount, long paid, LocalDate dueDate) {
         return new ChargeSummary(1, 1, 1, "A101", "Hộ A", "Phí quản lý", "10/2026",
                 CalculationBasis.FIXED, BigDecimal.ONE, BigDecimal.valueOf(amount), vnd(amount), vnd(paid),

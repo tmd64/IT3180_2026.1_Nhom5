@@ -53,7 +53,7 @@ final class TransferView extends VBox {
         statusFilter.setOnAction(event -> applyFilter());
         setSpacing(18);
         var instructions = Ui.label(canReview ? "Kiểm tra mã, ngày và số tiền trên sao kê trước khi xác nhận."
-                : "Báo chuyển khoản từ bảng kê phải thu. Công nợ cập nhật sau khi kế toán xác nhận.", "bm-muted");
+                : "Chỉ báo chuyển khoản cho kỳ đang mở. Kỳ đã chốt sổ cần liên hệ Ban quản trị.", "bm-muted");
         instructions.setWrapText(true);
         getChildren().addAll(instructions, Ui.tableCard(table, Ui.toolbar(statusFilter, refresh)));
         table.setPlaceholder(Ui.empty(tableStatus));
@@ -74,7 +74,9 @@ final class TransferView extends VBox {
             var review = Ui.<TransferSubmission>actionColumn("Thao tác", row -> {
                 if (row.status() != Status.PENDING) return new Label(row.paymentId() == null ? "" : "Phiếu #" + row.paymentId());
                 Button button = Ui.button("Đối chiếu", false);
-                button.setOnAction(event -> review(row));
+                button.setOnAction(event -> Ui.runInBackground(() -> service.list(user), rows -> rows.stream()
+                        .filter(current -> current.id() == row.id() && current.status() == Status.PENDING)
+                        .findFirst().ifPresentOrElse(this::review, this::load), failure -> Ui.error("Không tải được dư nợ", failure)));
                 return button;
             });
             table.getColumns().add(review);
@@ -141,7 +143,7 @@ final class TransferView extends VBox {
                 service.submit(resident, charge.id(), transferred, payerName, transferredOn, bankReference);
                 return null;
             }, ignored -> {}, failure -> error.setText(
-                    failure instanceof IllegalArgumentException || failure instanceof SecurityException
+                    failure instanceof IllegalArgumentException || failure instanceof IllegalStateException || failure instanceof SecurityException
                             ? failure.getMessage() : "Không gửi được thông tin chuyển khoản. Vui lòng thử lại."));
         });
         if (dialog.showAndWait().filter(send::equals).isPresent()) {
@@ -226,7 +228,8 @@ final class TransferView extends VBox {
         bankReference.getStyleClass().add("bm-input");
         bankReference.setEditable(false);
         bankReference.setWrapText(true);
-        var content = new VBox(10, summary, field("Mã giao dịch ngân hàng", bankReference));
+        var content = new VBox(10, summary, AuthLayout.wrapped(TransferSubmission.allocation(row.amount(), row.balance()),
+                "bm-strong"), field("Mã giao dịch ngân hàng", bankReference));
         if (row.statement() != null) content.getChildren().add(AuthLayout.wrapped(row.statement().label(), "bm-strong"));
         content.getChildren().addAll(field("Lý do nếu từ chối", reason), error);
         dialog.getDialogPane().setContent(content);
@@ -237,10 +240,10 @@ final class TransferView extends VBox {
                 error.setText("");
                 Ui.submitInBackground(dialog, action, "Đang cập nhật…", () -> {
                     if (action == approve) service.confirm(user, row.id(),
-                            row.statement() == null ? null : row.statement().transactionId());
+                            row.statement() == null ? null : row.statement().transactionId(), row.balance());
                     else service.reject(user, row.id(), rejectionReason);
                     return null;
-                }, ignored -> {}, failure -> error.setText(failure instanceof IllegalArgumentException
+                }, ignored -> {}, failure -> error.setText(failure instanceof IllegalArgumentException || failure instanceof IllegalStateException
                         ? failure.getMessage() : "Không cập nhật được giao dịch. Vui lòng thử lại."));
             });
         }

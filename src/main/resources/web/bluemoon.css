@@ -272,7 +272,11 @@ tbody tr:hover { background: var(--page); }
 .household { align-items: start; }
 .panel-heading, .bill-status, .household .panel p:has(> b) { display: flex; align-items: center; justify-content: space-between; gap: .4rem; flex-wrap: wrap; }
 .panel-heading h2 { margin: 0; }
-.panel-heading a { text-decoration: none; font-size: .85rem; font-weight: 500; }
+.panel-heading a { text-decoration: none; font-size: .85rem; font-weight: 500; display: inline-flex; align-items: center; min-height: 24px; }
+td a { display: inline-flex; align-items: center; min-height: 24px; min-width: 24px; }
+td summary { display: inline-flex; align-items: center; min-height: 24px; padding-block: .1rem; }
+main details > summary { display: flex; align-items: center; min-height: 24px; }
+table[aria-label="Lịch sử phiếu thu"] :is(th, td):last-child { display: none; }
 .bill-status { margin-bottom: .35rem; }
 .bill-status .PAID { border-radius: 1rem; padding: .2rem .55rem; font-size: .75rem; background: var(--ok-bg); color: var(--ok-ink); }
 .bill-status span::before { content: '●'; margin-right: .35em; font-size: .8em; }
@@ -314,7 +318,20 @@ progress::-moz-progress-bar { background: var(--bar); }
 .entry { display: flex; justify-content: space-between; gap: .6rem; text-decoration: none; padding: .52rem 0; border-bottom: 1px solid var(--rule); color: var(--ink); }
 .entry span:last-child { text-align: right; flex: none; }
 @media screen and (max-width: 640px) {
+    .panel-heading a, td a, td summary, details > summary, main details > summary { min-height: 40px; }
+    td a { margin-block: .1rem; }
     table.stack, table.stack tbody, table.stack tr, table.stack td { display: block; width: 100%; }
+    table[aria-label="Lịch sử phiếu thu"] tbody tr { display: flex; flex-direction: column; }
+    table[aria-label="Lịch sử phiếu thu"] td { display: none; }
+    table[aria-label="Lịch sử phiếu thu"] td:is([data-label="Phiếu thu"],[data-label="Ngày thu"],[data-label="Căn hộ"],[data-label="Số tiền thu"],[data-label="Hình thức"]) { display: block; }
+    table[aria-label="Lịch sử phiếu thu"] td[data-label="Phiếu thu"] { order: 1; }
+    table[aria-label="Lịch sử phiếu thu"] td[data-label="Ngày thu"] { order: 2; }
+    table[aria-label="Lịch sử phiếu thu"] td[data-label="Căn hộ"] { order: 3; }
+    table[aria-label="Lịch sử phiếu thu"] td[data-label="Số tiền thu"] { order: 4; }
+    table[aria-label="Lịch sử phiếu thu"] td[data-label="Hình thức"] { order: 5; }
+    table[aria-label="Lịch sử phiếu thu"] td:last-child { display: block; order: 6; border-top: 1px solid var(--rule); margin-top: .35rem; padding-top: .35rem; }
+    table[aria-label="Lịch sử phiếu thu"] td:last-child::before { content: none; }
+    table[aria-label="Lịch sử phiếu thu"] td:last-child p { margin: .35rem 0; }
     table.stack thead { display: none; }
     table.stack tr { border: 1px solid var(--rule); border-radius: 12px; padding: .5rem .75rem; margin-bottom: .6rem; }
     table.stack td { border: 0; min-width: 0; max-width: none; padding: .3rem 0; text-align: left; white-space: normal; }

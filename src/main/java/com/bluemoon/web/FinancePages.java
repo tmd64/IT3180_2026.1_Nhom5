@@ -74,6 +74,10 @@ public final class FinancePages {
         app.page("/bank", "Đối chiếu ngân hàng", this::bankPage, Role.ACCOUNTANT);
         app.action("/bank/import", "/bank", this::importStatement, Role.ACCOUNTANT);
         app.action("/bank/match", "/bank", this::matchTransaction, Role.ACCOUNTANT);
+        app.action("/bank/link-receipt", "/bank", v -> {
+            long receipt = bank.linkReceipt(v.user(), v.id("transaction"), v.id("paymentId"));
+            v.message("Đã ghép với phiếu thu PT-" + receipt + ". Không ghi thu thêm.");
+        }, Role.ACCOUNTANT);
         app.action("/bank/contribution", "/bank", v -> {
             long id = bank.matchContribution(v.user(), v.id("transaction"));
             v.message("Đã đối chiếu với đóng góp #" + id + ".");
@@ -127,12 +131,17 @@ public final class FinancePages {
             var entry = transaction.input();
             matching = section("Ghép giao dịch " + entry.reference(), "<p>" + text(entry.date()) + " · "
                     + text(entry.payer()) + " · " + money(entry.amount()) + "</p><p>" + text(entry.description()) + "</p>"
+                    + (transaction.receipts().isEmpty() ? "" : v.form("/bank/link-receipt", "Ghép với phiếu đã thu",
+                            hidden("transaction", selected) + "<p>" + text(transaction.matchLabel()) + "</p>"
+                            + select("paymentId", "Phiếu đã thu (không ghi thu thêm)", null,
+                                    optionMap(transaction.receipts(), BankTransaction.Receipt::id, BankTransaction.Receipt::toString), true)))
                     + getForm("/bank", "Tìm khoản thu", hidden("transaction", selected)
                             + hidden("page", page + 1) + hidden("pending", pending ? "on" : "off")
                             + input("q", "Mã BM, căn hộ, chủ hộ, khoản thu hoặc kỳ", "search", v.get("q"), false))
                     + (charges.isEmpty() ? "<p>Không có khoản thu phù hợp.</p>"
                     : v.form("/bank/match", "Xác nhận ghép khoản thu", hidden("transaction", selected)
                             + select("charge", "Khoản thu", null, charges, true)
+                            + (transaction.receipts().isEmpty() ? "" : check("separate", "Đã xác minh đây là giao dịch riêng, tạo phiếu mới", false))
                             + "<p>Nếu tạo phiếu thu mới, phần vượt số còn nợ được lưu làm số dư nộp trước.</p>"))
                     + pager(v, "/bank", "candidatePage", candidatePage, candidates.total(), "transaction", "filtered", "pending", "page", "q")
                     + details("Ghép đóng góp chuyển khoản", v.form("/bank/contribution", "Xác nhận ghép đóng góp",
@@ -165,10 +174,12 @@ public final class FinancePages {
                 values.description()));
         if (row.transfer() != null) {
             cells.add(v.form("/transfers/confirm", row.transfer().action(), "<p>" + text(row.matchLabel()) + "</p>"
+                    + (row.transfer().paymentId() == null ? BillingPages.reviewAllocation(values.amount(), row.transfer().balance())
+                            : hidden("expectedBalance", row.transfer().balance().toPlainString()))
                     + hidden("submissionId", row.transfer().submissionId()) + hidden("transaction", row.id()) + hidden("from", "bank")));
             return cells;
         }
-        cells.add(row.pending() ? "<a href=\"/bank?transaction=" + row.id() + "&amp;page=" + (page + 1)
+        cells.add(row.pending() ? (row.receipts().isEmpty() ? "" : "<p>" + text(row.matchLabel()) + "</p>") + "<a href=\"/bank?transaction=" + row.id() + "&amp;page=" + (page + 1)
                 + "&amp;pending=" + (pending ? "on" : "off") + "\">Ghép khoản thu hoặc đóng góp</a>"
                 : text(row.matchLabel()));
         return cells;
@@ -217,7 +228,7 @@ public final class FinancePages {
         } catch (NumberFormatException exception) {
             throw new IllegalArgumentException("Hãy chọn khoản phải thu để đối chiếu.", exception);
         }
-        long receipt = bank.match(v.user(), v.id("transaction"), chargeId, vnd(charge[1]));
+        long receipt = bank.match(v.user(), v.id("transaction"), chargeId, vnd(charge[1]), v.checked("separate"));
         v.message("Đã đối chiếu với phiếu thu #" + receipt + ".");
     }
 
@@ -471,7 +482,7 @@ public final class FinancePages {
         return section("Thông báo trong ứng dụng", "<p>" + history.size() + " thông báo · <a href=\"/notices?tab=history\">Làm mới</a></p>"
                 + table("Thông báo trong ứng dụng", List.of("Căn hộ", "Kỳ thu", "Thông báo", "Số tiền lúc gửi",
                 "Hạn nộp", "Thời điểm gửi", "Người gửi", "Nội dung"), history.stream().map(row -> noticeCells(row.body(), row.apartmentCode(), row.period(),
-                row.kind() == Kind.PAYMENT_RECEIVED ? "Đã nhận tiền · PT-" + row.paymentId() : SEND_KINDS.get(row.kind()),
+                row.label(),
                 money(row.amount()), row.kind() == Kind.PAYMENT_RECEIVED ? null : row.dueOn(), timestamp(row.sentAt()),
                 row.sender() == null ? "Lịch nhắc tự động" : row.sender())).toList()));
     }
@@ -501,8 +512,8 @@ public final class FinancePages {
     }
 
     private String noticeForm(WebApp.View v) throws Exception {
-        var periods = reports.periods(v.user());
-        if (periods.isEmpty()) return "<p>Chưa có kỳ thu.</p>";
+        var periods = reports.periods(v.user()).stream().filter(p -> !p.closed()).toList();
+        if (periods.isEmpty()) return "<p>Không có kỳ thu đang mở.</p>";
         Long selection = v.optionalId("period");
         long period = selection == null ? periods.getFirst().id() : selection;
         Kind kind = sendKind(v.get("kind"));

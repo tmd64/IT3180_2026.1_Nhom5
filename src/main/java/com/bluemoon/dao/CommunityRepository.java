@@ -2,6 +2,7 @@ package com.bluemoon.dao;
 
 import com.bluemoon.config.Database;
 import com.bluemoon.model.Domain.AppUser;
+import com.bluemoon.model.Domain.RequestStatus;
 import com.bluemoon.model.Domain.Role;
 
 import java.sql.Connection;
@@ -12,7 +13,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class CommunityRepository {
-    public record Rating(long requestId, String apartment, String subject, Integer stars, String comment) {}
+    public record Rating(long requestId, String apartment, String subject, RequestStatus status,
+                         Integer stars, String comment) {}
     public record Guest(long id, String apartment, String name, LocalDate arrival, LocalDate departure, String status) {
         public String statusLabel() {
             return switch (status) {
@@ -70,10 +72,10 @@ public final class CommunityRepository {
         return transact(user, user.role(), connection -> {
             var result = new ArrayList<Rating>();
             try (var query = connection.prepareStatement("""
-                    SELECT r.id, a.code, r.subject, m.stars, m.feedback
+                    SELECT r.id, a.code, r.subject, r.status, m.stars, m.feedback
                     FROM resident_requests r JOIN apartments a ON a.id = r.apartment_id
                     LEFT JOIN maintenance_ratings m ON m.request_id = r.id
-                    WHERE r.category = 'MAINTENANCE' AND r.status = 'RESOLVED'
+                    WHERE r.category = 'MAINTENANCE' AND (r.status = 'RESOLVED' OR m.request_id IS NOT NULL)
                       AND (? OR (r.apartment_id = ? AND r.created_by = ?))
                     ORDER BY r.updated_at DESC, r.id DESC
                     """)) {
@@ -82,7 +84,8 @@ public final class CommunityRepository {
                 query.setLong(3, user.id());
                 try (var rows = query.executeQuery()) {
                     while (rows.next()) result.add(new Rating(rows.getLong(1), rows.getString(2), rows.getString(3),
-                            rows.getObject(4, Integer.class), rows.getString(5)));
+                            RequestStatus.valueOf(rows.getString(4)), rows.getObject(5, Integer.class),
+                            rows.getString(6)));
                 }
             }
             return result;

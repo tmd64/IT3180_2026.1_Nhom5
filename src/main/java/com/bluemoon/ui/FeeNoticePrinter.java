@@ -137,8 +137,10 @@ final class FeeNoticePrinter {
         signature.getChildren().addAll(label("ĐẠI DIỆN BAN QUẢN TRỊ", "bm-h3"), signSpace,
                 label("Ban quản trị BlueMoon", "bm-body"));
         page.getChildren().addAll(organization, title, new Separator(), household, details,
-                rows, new Separator(), totals, due, bank, transferText,
-                label("Có thể nộp tại Văn phòng Ban quản trị (Tầng 1).", "bm-body"), signature);
+                rows, new Separator(), totals, due);
+        if (first.closed()) page.getChildren().add(label(ResidentNotice.CLOSED_PERIOD, "bm-body"));
+        else page.getChildren().addAll(bank, transferText, label("Có thể nộp tại Văn phòng Ban quản trị (Tầng 1).", "bm-body"));
+        page.getChildren().add(signature);
         return page;
     }
 
@@ -160,6 +162,6 @@ final class FeeNoticePrinter {
     }
 
     static String transferDescription(ChargeSummary charge) {
-        return PaymentQr.reference(charge.id()) + " · " + charge.feeName();
+        return charge.closed() ? charge.feeName() : PaymentQr.reference(charge.id()) + " · " + charge.feeName();
     }
 }

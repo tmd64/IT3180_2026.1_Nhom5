@@ -234,8 +234,69 @@ function watchNotices(emergency, payment) {
     poll();
 }
 
+function setupReceiptSelection() {
+    const form = document.querySelector('form[data-receipt-selection]');
+    if (!form) return;
+    const key = 'bluemoon-receipt-selection';
+    let selected = [];
+    try {
+        const stored = JSON.parse(sessionStorage.getItem(key) || '[]');
+        if (Array.isArray(stored)) selected = stored.filter(id => /^[1-9][0-9]{0,18}$/.test(String(id))).slice(0, 128).map(String);
+    } catch { /* Storage may be disabled. */ }
+    const save = () => {
+        try { sessionStorage.setItem(key, JSON.stringify(selected)); } catch { /* Current page only. */ }
+    };
+    const boxes = () => [...document.querySelectorAll('input.receipt-select[data-receipt-id]')];
+    const sync = () => {
+        const visible = new Set();
+        for (const box of boxes()) {
+            const id = box.dataset.receiptId;
+            visible.add(id);
+            box.checked = selected.includes(id);
+        }
+        form.querySelectorAll('input[data-receipt-hidden]').forEach(input => input.remove());
+        for (const id of selected) {
+            if (visible.has(id)) continue;
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'receipt_' + id;
+            input.value = 'on';
+            input.dataset.receiptHidden = '';
+            form.append(input);
+        }
+    };
+    for (const box of boxes()) {
+        box.addEventListener('change', () => {
+            const id = box.dataset.receiptId;
+            if (box.checked) {
+                if (!selected.includes(id)) {
+                    if (selected.length >= 128) {
+                        box.checked = false;
+                        alert('Chỉ chọn tối đa 128 phiếu thu.');
+                        return;
+                    }
+                    selected.push(id);
+                }
+            } else selected = selected.filter(item => item !== id);
+            save();
+            sync();
+        });
+    }
+    form.addEventListener('submit', event => {
+        sync();
+        if (selected.length === 0) {
+            event.preventDefault();
+            alert('Chọn ít nhất một phiếu thu.');
+            return;
+        }
+        try { sessionStorage.removeItem(key); } catch { /* The form already carries the selected IDs. */ }
+    });
+    sync();
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     paginate(document);
+    setupReceiptSelection();
     if (['/dashboard', '/charges', '/collection', '/billing', '/debts', '/bank'].includes(location.pathname)) {
         document.querySelectorAll('input[type=search][name=q]').forEach(liveSearch);
     }
@@ -289,8 +350,16 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     const payment = document.querySelector('form[action="/payments/record"]');
     if (payment) {
-        const { amount, expectedBalance, credit } = payment.elements;
-        credit.closest('label').hidden = true;
+        const { amount, expectedBalance, credit, method, reference } = payment.elements;
+    const references = { CASH: reference.defaultValue, BANK_TRANSFER: '' };
+    let selected = method.value;
+    if (selected === 'BANK_TRANSFER' && reference.value === reference.defaultValue) reference.value = '';
+    method.addEventListener('change', () => {
+      references[selected] = reference.value;
+      selected = method.value;
+      reference.value = references[selected] ?? '';
+    });
+    credit.closest('label').hidden = true;
         payment.addEventListener('submit', event => {
             if (pending.has(payment)) return;
             amount.value = amount.value.trim().replace(',', '.');

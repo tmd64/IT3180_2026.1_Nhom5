@@ -3,6 +3,7 @@ package com.bluemoon.service;
 import com.bluemoon.model.Domain.CalculationBasis;
 import com.bluemoon.model.Domain.ChargeStatus;
 import com.bluemoon.model.Domain.VehicleDays;
+import com.bluemoon.model.Domain.PaymentMethod;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -91,6 +92,17 @@ public final class BillingRules {
         if (amount.signum() == 0) return ChargeStatus.NO_CHARGE;
         if (paid.signum() == 0) return ChargeStatus.UNPAID;
         return paid.compareTo(amount) == 0 ? ChargeStatus.PAID : ChargeStatus.PARTIALLY_PAID;
+    }
+
+    public static String paymentReference(PaymentMethod method, String reference) {
+        String code = reference == null ? "" : reference.strip();
+        if (method == PaymentMethod.BANK_TRANSFER && (code.isEmpty() || code.regionMatches(true, 0, "BM-", 0, 3))) {
+            throw new IllegalArgumentException("Nhập mã giao dịch ngân hàng, không dùng mã phiếu nội bộ BM-.");
+        }
+        if (code.isEmpty() || code.length() > 120) {
+            throw new IllegalArgumentException("Mã giao dịch phải có từ 1 đến 120 ký tự.");
+        }
+        return code;
     }
 
     public static void validatePayment(BigDecimal amount, BigDecimal balance) {

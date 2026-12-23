@@ -405,7 +405,7 @@ class MySqlBillingFlowTest {
             assertEquals(0, updatedDebt.balance().compareTo(partialPage.summary().balance()));
             PaymentReceipt receipt = collections.recordPayment(accountant, serviceCharge.id(),
                     new BigDecimal("600000"), "Nguyễn An", LocalDate.now(), PaymentMethod.BANK_TRANSFER,
-                    "BM-2098-A101", null);
+                    "FT2098A101", null);
             assertEquals(new BigDecimal("600000"), receipt.received());
             assertEquals(new BigDecimal("380000"), receipt.applied());
             assertEquals(new BigDecimal("220000"), receipt.credit());
@@ -432,7 +432,7 @@ class MySqlBillingFlowTest {
             var activity = collections.paymentsForCharge(resident, serviceCharge.id());
             assertEquals(List.of(receipts.getFirst().id(), receipts.getLast().id()),
                     activity.stream().map(payment -> payment.receiptId()).toList());
-            assertEquals("BM-2098-A101", activity.getFirst().reference());
+            assertEquals("FT2098A101", activity.getFirst().reference());
             assertEquals(new BigDecimal("380000"), activity.getFirst().appliedAmount());
             assertTrue(collections.paymentsForCharge(resident, motorcycleCharge.id()).isEmpty());
             assertTrue(collections.paymentsForCharge(resident, electricityCharge.id()).isEmpty());
@@ -662,6 +662,13 @@ class MySqlBillingFlowTest {
                     new Resident(null, inactiveApartment.id(), "Resident in inactive apartment", LocalDate.now().minusYears(10),
                             Gender.MALE, null, HouseholdRelationship.HEAD, LocalDate.now().minusYears(1)), false));
             residents.save(admin, nextHead, true);
+            assertEquals("Test household", repository.listApartments().stream()
+                    .filter(value -> value.id().equals(apartment.id())).findFirst().orElseThrow().householdName());
+            var promoted = residents.list(admin, apartment.id()).stream()
+                    .filter(value -> value.relationship() == HouseholdRelationship.HEAD).findFirst().orElseThrow();
+            residents.save(admin, promoted, false, true);
+            assertEquals("Trần Thị Bảo", repository.listApartments().stream()
+                    .filter(value -> value.id().equals(apartment.id())).findFirst().orElseThrow().householdName());
             assertTrue(residents.list(admin, apartment.id()).stream()
                     .anyMatch(value -> value.fullName().equals("Đỗ Gia Ngọc") && value.relationship() == HouseholdRelationship.OTHER));
             assertTrue(residents.search(admin, "ngoc").stream()

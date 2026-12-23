@@ -73,6 +73,12 @@ class ResidentDirectoryTest {
                 history.record(admin, 1, TEMPORARY_ABSENCE, today, today, "Công tác");
                 history.record(admin, 1, TEMPORARY_RESIDENCE, today.plusDays(2), null, "Tạm trú sắp tới");
                 history.record(admin, 2, TEMPORARY_RESIDENCE, today.minusDays(1), null, "Hợp đồng thuê");
+                assertThrows(IllegalArgumentException.class, () -> history.record(admin, 1, TEMPORARY_ABSENCE,
+                        LocalDate.of(1989, 12, 31), LocalDate.of(1990, 1, 2), "Trước ngày sinh"));
+                assertThrows(IllegalArgumentException.class, () -> history.record(admin, 1, TEMPORARY_ABSENCE,
+                        today, today, "Trùng cùng ngày"));
+                assertThrows(IllegalArgumentException.class, () -> history.record(admin, 1, TEMPORARY_ABSENCE,
+                        today.minusDays(1), today.plusDays(1), "Chồng lấn"));
 
                 assertEquals(List.of(1L), directory.search(admin, "nguyen van an", TEMPORARY_ABSENCE)
                         .stream().map(entry -> entry.resident().id()).toList());

@@ -727,7 +727,9 @@ public final class AppRepository {
                 """;
         List<ResidentRequest> requests = new ArrayList<>();
         try (Connection connection = database.openConnection(); var query = connection.prepareStatement(sql)) {
-            for (int i = 1; i <= 3; i++) query.setObject(i, apartmentId, Types.BIGINT);
+            query.setObject(1, apartmentId, Types.BIGINT);
+            query.setObject(2, apartmentId, Types.BIGINT);
+            query.setObject(3, apartmentId, Types.BIGINT);
             query.setObject(4, creatorId, Types.BIGINT);
             try (ResultSet result = query.executeQuery()) {
                 while (result.next()) requests.add(new ResidentRequest(result.getLong("id"),
@@ -743,41 +745,133 @@ public final class AppRepository {
         return requests;
     }
 
-    public void saveResidentRequest(ResidentRequestInput request, long userId) throws SQLException {
-        String sql = request.id() == null ? """
-                INSERT INTO resident_requests(apartment_id, reporter_name, category, subject, description,
-                                              status, handling_note, created_by)
-                SELECT a.id, IF(u.role = 'RESIDENT', u.display_name, ?), ?, ?, ?, ?, ?, u.id
-                FROM apartments a JOIN app_users u ON u.id = ? AND u.active = TRUE
-                WHERE a.id = ? AND a.active = TRUE
-                  AND (u.role = 'ADMIN' OR (u.role = 'RESIDENT' AND u.apartment_id = a.id))
-                """ : """
-                UPDATE resident_requests
-                SET reporter_name = ?, category = ?, subject = ?, description = ?, status = ?,
-                    handling_note = ?, updated_at = CURRENT_TIMESTAMP, revision = revision + 1
-                WHERE id = ? AND apartment_id = ? AND revision = ?
+    public List<ResidentRequestEvent> listResidentRequestEvents(Long apartmentId, Long creatorId) throws SQLException {
+        String sql = """
+                SELECT e.id, e.request_id, e.from_status, e.to_status, e.reason, e.created_at, u.display_name
+                FROM resident_request_events e
+                JOIN resident_requests r ON r.id = e.request_id
+                JOIN app_users u ON u.id = e.actor_id
+                WHERE ? IS NULL OR (r.apartment_id = ? AND r.created_by = ?)
+                ORDER BY e.request_id, e.id
                 """;
-        try (Connection connection = database.openConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
-            int index = 1;
-            statement.setString(index++, request.reporterName());
-            statement.setString(index++, request.category().name());
-            statement.setString(index++, request.subject());
-            statement.setString(index++, request.description());
-            statement.setString(index++, request.status().name());
-            setNullableString(statement, index++, request.handlingNote());
-            if (request.id() == null) {
-                statement.setLong(index++, userId);
-                statement.setLong(index, request.apartmentId());
-            } else {
-                statement.setLong(index++, request.id());
-                statement.setLong(index++, request.apartmentId());
-                statement.setLong(index, request.revision());
+        List<ResidentRequestEvent> events = new ArrayList<>();
+        try (Connection connection = database.openConnection(); PreparedStatement query = connection.prepareStatement(sql)) {
+            query.setObject(1, apartmentId, Types.BIGINT);
+            query.setObject(2, apartmentId, Types.BIGINT);
+            query.setObject(3, creatorId, Types.BIGINT);
+            try (ResultSet result = query.executeQuery()) {
+                while (result.next()) {
+                    String from = result.getString("from_status");
+                    events.add(new ResidentRequestEvent(result.getLong("id"), result.getLong("request_id"),
+                            from == null ? null : RequestStatus.valueOf(from),
+                            RequestStatus.valueOf(result.getString("to_status")), result.getString("display_name"),
+                            result.getString("reason"), result.getObject("created_at", LocalDateTime.class)));
+                }
             }
-            if (statement.executeUpdate() != 1) {
-                throw new IllegalArgumentException(request.id() == null
-                        ? "Không tìm thấy căn hộ đang hoạt động."
-                        : "Yêu cầu đã được cập nhật hoặc không còn tồn tại. Hãy tải lại danh sách trước khi sửa.");
+        }
+        return events;
+    }
+
+    public void saveResidentRequest(ResidentRequestInput request, long userId) throws SQLException {
+        saveResidentRequest(request, userId, null);
+    }
+
+    public void saveResidentRequest(ResidentRequestInput request, long userId, String reopenReason) throws SQLException {
+        try (Connection connection = database.openConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                if (request.id() == null) {
+                    long requestId;
+                    try (PreparedStatement insert = connection.prepareStatement("""
+                            INSERT INTO resident_requests(apartment_id, reporter_name, category, subject, description,
+                                                          status, handling_note, created_by)
+                            SELECT a.id, IF(u.role = 'RESIDENT', u.display_name, ?), ?, ?, ?, ?, ?, u.id
+                            FROM apartments a JOIN app_users u ON u.id = ? AND u.active = TRUE
+                            WHERE a.id = ? AND a.active = TRUE
+                              AND (u.role = 'ADMIN' OR (u.role = 'RESIDENT' AND u.apartment_id = a.id))
+                            """, Statement.RETURN_GENERATED_KEYS)) {
+                        insert.setString(1, request.reporterName());
+                        insert.setString(2, request.category().name());
+                        insert.setString(3, request.subject());
+                        insert.setString(4, request.description());
+                        insert.setString(5, request.status().name());
+                        setNullableString(insert, 6, request.handlingNote());
+                        insert.setLong(7, userId);
+                        insert.setLong(8, request.apartmentId());
+                        if (insert.executeUpdate() != 1) throw new IllegalArgumentException("Không tìm thấy căn hộ đang hoạt động.");
+                        try (ResultSet keys = insert.getGeneratedKeys()) {
+                            if (!keys.next()) throw new SQLException("Không tạo được yêu cầu.");
+                            requestId = keys.getLong(1);
+                        }
+                    }
+                    recordRequestEvent(connection, requestId, null, request.status(), userId, null);
+                } else {
+                    RequestStatus before;
+                    try (PreparedStatement lock = connection.prepareStatement("""
+                            SELECT status FROM resident_requests
+                            WHERE id = ? AND apartment_id = ? AND revision = ? FOR UPDATE
+                            """)) {
+                        lock.setLong(1, request.id());
+                        lock.setLong(2, request.apartmentId());
+                        lock.setLong(3, request.revision());
+                        try (ResultSet result = lock.executeQuery()) {
+                            if (!result.next()) {
+                                throw new IllegalArgumentException(
+                                        "Yêu cầu đã được cập nhật hoặc không còn tồn tại. Hãy tải lại danh sách trước khi sửa.");
+                            }
+                            before = RequestStatus.valueOf(result.getString("status"));
+                        }
+                    }
+                    if (before == RequestStatus.RESOLVED && request.status() != RequestStatus.RESOLVED
+                            && (reopenReason == null || reopenReason.isBlank())) {
+                        throw new IllegalArgumentException("Nhập lý do mở lại yêu cầu đã hoàn tất.");
+                    }
+                    try (PreparedStatement update = connection.prepareStatement("""
+                            UPDATE resident_requests
+                            SET reporter_name = ?, category = ?, subject = ?, description = ?, status = ?,
+                                handling_note = ?, updated_at = CURRENT_TIMESTAMP, revision = revision + 1
+                            WHERE id = ? AND revision = ?
+                            """)) {
+                        int index = 1;
+                        update.setString(index++, request.reporterName());
+                        update.setString(index++, request.category().name());
+                        update.setString(index++, request.subject());
+                        update.setString(index++, request.description());
+                        update.setString(index++, request.status().name());
+                        setNullableString(update, index++, request.handlingNote());
+                        update.setLong(index++, request.id());
+                        update.setLong(index, request.revision());
+                        if (update.executeUpdate() != 1) {
+                            throw new IllegalArgumentException(
+                                    "Yêu cầu đã được cập nhật hoặc không còn tồn tại. Hãy tải lại danh sách trước khi sửa.");
+                        }
+                    }
+                    if (before != request.status()) {
+                        recordRequestEvent(connection, request.id(), before, request.status(), userId,
+                                reopenReason == null || reopenReason.isBlank() ? null : reopenReason);
+                    }
+                }
+                connection.commit();
+            } catch (SQLException | RuntimeException error) {
+                connection.rollback();
+                throw error;
             }
+        }
+    }
+
+    private static void recordRequestEvent(Connection connection, long requestId, RequestStatus from,
+                                           RequestStatus to, long actorId, String reason) throws SQLException {
+        try (PreparedStatement event = connection.prepareStatement("""
+                INSERT INTO resident_request_events(request_id, from_status, to_status, actor_id, reason)
+                VALUES (?, ?, ?, ?, ?)
+                """)) {
+            event.setLong(1, requestId);
+            if (from == null) event.setNull(2, Types.VARCHAR);
+            else event.setString(2, from.name());
+            event.setString(3, to.name());
+            event.setLong(4, actorId);
+            setNullableString(event, 5, reason);
+            event.executeUpdate();
         }
     }
 
@@ -992,6 +1086,10 @@ public final class AppRepository {
     }
 
     public void saveResident(Resident resident, boolean replaceHead) throws SQLException {
+        saveResident(resident, replaceHead, false);
+    }
+
+    public void saveResident(Resident resident, boolean replaceHead, boolean updateContact) throws SQLException {
         try (Connection connection = database.openConnection()) {
             connection.setAutoCommit(false);
             try {
@@ -1032,6 +1130,14 @@ public final class AppRepository {
                         update.setLong(7, resident.id());
                         update.setLong(8, resident.apartmentId());
                         if (update.executeUpdate() != 1) throw new SQLException("Không tìm thấy nhân khẩu cần cập nhật.");
+                    }
+                }
+                if (updateContact && resident.relationship() == HouseholdRelationship.HEAD) {
+                    try (PreparedStatement contact = connection.prepareStatement(
+                            "UPDATE apartments SET household_name = ? WHERE id = ?")) {
+                        contact.setString(1, resident.fullName());
+                        contact.setLong(2, resident.apartmentId());
+                        contact.executeUpdate();
                     }
                 }
                 connection.commit();
@@ -1136,18 +1242,56 @@ public final class AppRepository {
 
     public void saveResidenceChange(long residentId, ResidenceStatus status, LocalDate startDate,
                                     LocalDate endDate, String reason, long recordedBy) throws SQLException {
-        String sql = """
-                INSERT INTO residence_changes(resident_id, status, start_date, end_date, reason, recorded_by)
-                SELECT id, ?, ?, ?, ?, ? FROM residents WHERE id = ? AND move_out_date IS NULL
-                """;
-        try (Connection connection = database.openConnection(); PreparedStatement insert = connection.prepareStatement(sql)) {
-            insert.setString(1, status.name());
-            insert.setDate(2, Date.valueOf(startDate));
-            insert.setObject(3, endDate, Types.DATE);
-            insert.setString(4, reason);
-            insert.setLong(5, recordedBy);
-            insert.setLong(6, residentId);
-            if (insert.executeUpdate() != 1) throw new IllegalArgumentException("Nhân khẩu đã chuyển đi hoặc không tồn tại.");
+        try (Connection connection = database.openConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                try (PreparedStatement lock = connection.prepareStatement(
+                        "SELECT date_of_birth, move_out_date FROM residents WHERE id = ? FOR UPDATE")) {
+                    lock.setLong(1, residentId);
+                    try (ResultSet result = lock.executeQuery()) {
+                        if (!result.next() || result.getObject("move_out_date", LocalDate.class) != null) {
+                            throw new IllegalArgumentException("Nhân khẩu đã chuyển đi hoặc không tồn tại.");
+                        }
+                        if (startDate.isBefore(result.getDate("date_of_birth").toLocalDate())) {
+                            throw new IllegalArgumentException("Ngày bắt đầu không được trước ngày sinh của nhân khẩu.");
+                        }
+                    }
+                }
+                try (PreparedStatement overlap = connection.prepareStatement("""
+                        SELECT 1 FROM residence_changes
+                        WHERE resident_id = ? AND status = ?
+                          AND start_date <= COALESCE(?, DATE '9999-12-31')
+                          AND COALESCE(end_date, DATE '9999-12-31') >= ?
+                        LIMIT 1
+                        """)) {
+                    overlap.setLong(1, residentId);
+                    overlap.setString(2, status.name());
+                    overlap.setObject(3, endDate, Types.DATE);
+                    overlap.setDate(4, Date.valueOf(startDate));
+                    try (ResultSet result = overlap.executeQuery()) {
+                        if (result.next()) {
+                            throw new IllegalArgumentException(
+                                    "Đã có biến động cùng trạng thái trùng hoặc chồng lấn thời gian.");
+                        }
+                    }
+                }
+                try (PreparedStatement insert = connection.prepareStatement("""
+                        INSERT INTO residence_changes(resident_id, status, start_date, end_date, reason, recorded_by)
+                        VALUES (?, ?, ?, ?, ?, ?)
+                        """)) {
+                    insert.setLong(1, residentId);
+                    insert.setString(2, status.name());
+                    insert.setDate(3, Date.valueOf(startDate));
+                    insert.setObject(4, endDate, Types.DATE);
+                    insert.setString(5, reason);
+                    insert.setLong(6, recordedBy);
+                    insert.executeUpdate();
+                }
+                connection.commit();
+            } catch (SQLException | RuntimeException error) {
+                connection.rollback();
+                throw error;
+            }
         }
     }
 
@@ -1293,6 +1437,32 @@ public final class AppRepository {
         }
     }
 
+    public int pendingReconciliation(BillingPeriod period, boolean year) throws SQLException {
+        LocalDate start = LocalDate.of(period.year(), year ? 1 : period.month(), 1);
+        LocalDate end = start.plusMonths(year ? 12 : 1);
+        try (var connection = database.openConnection(); var query = connection.prepareStatement("""
+                WITH affected AS (SELECT c.id FROM charges c JOIN billing_periods p ON c.billing_period_id = p.id
+                                  WHERE p.period_year = ? AND (? OR p.period_month = ?))
+                SELECT (SELECT COUNT(*) FROM transfer_submissions s WHERE s.status = 'PENDING'
+                         AND ((s.transferred_on >= ? AND s.transferred_on < ?) OR s.charge_id IN (SELECT id FROM affected)))
+                     + (SELECT COUNT(*) FROM bank_transactions b WHERE b.payment_id IS NULL AND b.contribution_id IS NULL
+                         AND ((b.booked_on >= ? AND b.booked_on < ?) OR EXISTS (SELECT 1 FROM affected a
+                              WHERE REGEXP_LIKE(b.description, CONCAT('(^|[^A-Z0-9])BM', a.id, '([^A-Z0-9]|$)'), 'i'))))
+                """)) {
+            query.setInt(1, period.year());
+            query.setBoolean(2, year);
+            query.setInt(3, period.month());
+            query.setObject(4, start);
+            query.setObject(5, end);
+            query.setObject(6, start);
+            query.setObject(7, end);
+            try (var result = query.executeQuery()) {
+                result.next();
+                return result.getInt(1);
+            }
+        }
+    }
+
     public void changePeriodLock(long actor, BillingPeriod period, boolean close, boolean year, String reason) throws SQLException {
         inPaymentTransaction(database, connection -> {
             PeriodLock.change(connection, actor, period, close, year, reason);
@@ -1390,6 +1560,7 @@ public final class AppRepository {
                 ORDER BY a.code, f.name, f.id
                 """;
         var inputs = new ArrayList<ChargeInput>();
+        var headcounts = new java.util.HashMap<Long, Integer>();
         try (var query = connection.prepareStatement(loadInputs)) {
             query.setObject(1, firstDay);
             query.setObject(2, firstDay.plusMonths(1));
@@ -1407,6 +1578,7 @@ public final class AppRepository {
                             rows.getObject("household_move_in_date", LocalDate.class));
                     var area = rows.getBigDecimal("area_m2");
                     int residents = rows.getInt("resident_count");
+                    headcounts.putIfAbsent(rows.getLong("apartment_id"), residents);
                     int motorcycles = rows.getInt("motorcycle_count");
                     int cars = rows.getInt("car_count");
                     VehicleDays days = basis.isParking() ? new VehicleDays(rows.getInt(
@@ -1449,7 +1621,8 @@ public final class AppRepository {
         var codes = inputs.stream().map(ChargeInput::apartmentCode).distinct().toList();
         String key = supplementId + "/" + issueDate + "/" + dueDate + "/" + inputs;
         String token = java.util.UUID.nameUUIDFromBytes(key.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
-        return new Draft(inputs, homes, new BillingPreview(inputs.size(), total, codes, token));
+        int residentCount = headcounts.values().stream().mapToInt(Integer::intValue).sum();
+        return new Draft(inputs, homes, new BillingPreview(inputs.size(), total, codes, token, residentCount));
     }
 
     public BillingPeriod issuePeriod(int year, int month, LocalDate issueDate,
@@ -1497,7 +1670,8 @@ public final class AppRepository {
             key.append('/').append(row.source()).append('/').append(row.amount());
         }
         String token = java.util.UUID.nameUUIDFromBytes(key.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
-        return new BillingPreview(base.chargeCount() + interest.size(), total, base.apartments(), token);
+        return new BillingPreview(base.chargeCount() + interest.size(), total, base.apartments(), token,
+                base.residentCount());
     }
 
     private static void requireConfirmed(BillingPreview actual, String preview) {
@@ -1745,9 +1919,10 @@ public final class AppRepository {
                 SELECT c.id, c.billing_period_id, c.apartment_id, p.period_year, p.period_month,
                        COALESCE(c.apartment_code_snapshot, a.code) AS code,
                        COALESCE(%1$s, a.household_name) AS household_name, f.name AS fee_name,
+                       f.id AS fee_type_id, f.code AS fee_code,
                        CONCAT(LPAD(p.period_month, 2, '0'), '/', p.period_year) AS period_label,
                        c.calculation_basis_snapshot, c.quantity_snapshot, c.unit_price_snapshot,
-                       c.amount, c.service_move_in_date_snapshot, c.vehicle_days_snapshot, p.due_date, %2$s AS paid
+                       c.amount, c.service_move_in_date_snapshot, c.vehicle_days_snapshot, p.due_date, p.closed, %2$s AS paid
                 FROM charges c
                 JOIN apartments a ON a.id = c.apartment_id
                 JOIN fee_types f ON f.id = c.fee_type_id
@@ -1796,7 +1971,8 @@ public final class AppRepository {
                             result.getBigDecimal("quantity_snapshot"), result.getBigDecimal("unit_price_snapshot"),
                             amount, paid, amount.subtract(paid), BillingRules.status(amount, paid),
                             result.getDate("due_date").toLocalDate(), result.getObject("service_move_in_date_snapshot", LocalDate.class),
-                            vehicleDays(result)));
+                            vehicleDays(result), result.getBoolean("closed"),
+                            result.getLong("fee_type_id"), result.getString("fee_code")));
                 }
             }
         }
@@ -1917,13 +2093,49 @@ public final class AppRepository {
         return new DebtPage(debts, summary);
     }
 
+    public List<ApartmentCredit> listApartmentCredits(Long apartmentId, String search, Integer floorFrom,
+                                                      Integer floorTo) throws SQLException {
+        String sql = """
+                SELECT a.code, a.household_name, %s AS floor, SUM(ac.remaining_amount) AS credit_balance
+                FROM apartment_credits ac JOIN apartments a ON a.id = ac.apartment_id
+                WHERE (? IS NULL OR a.id = ?) AND (? = '' OR a.code LIKE ? OR a.household_name LIKE ?)
+                GROUP BY a.id, a.code, a.household_name
+                HAVING credit_balance <> 0
+                """.formatted(FLOOR_SQL);
+        var params = new ArrayList<Object>();
+        sql = "SELECT * FROM (" + sql + ") located WHERE TRUE";
+        if (floorFrom != null) {
+            sql += " AND floor >= ?";
+            params.add(floorFrom);
+        }
+        if (floorTo != null) {
+            sql += " AND floor <= ?";
+            params.add(floorTo);
+        }
+        sql += " ORDER BY code, floor";
+        String term = search == null ? "" : search.strip();
+        String pattern = "%" + term + "%";
+        List<ApartmentCredit> credits = new ArrayList<>();
+        try (Connection connection = database.openConnection(); PreparedStatement query = connection.prepareStatement(sql)) {
+            query.setObject(1, apartmentId, Types.BIGINT);
+            query.setObject(2, apartmentId, Types.BIGINT);
+            query.setString(3, term);
+            for (int index = 4; index <= 5; index++) query.setString(index, pattern);
+            for (int i = 0; i < params.size(); i++) query.setObject(i + 6, params.get(i));
+            try (ResultSet result = query.executeQuery()) {
+                while (result.next()) {
+                    credits.add(new ApartmentCredit(result.getString("code"), result.getString("household_name"),
+                            result.getInt("floor"), result.getBigDecimal("credit_balance")));
+                }
+            }
+        }
+        return credits;
+    }
+
     public PaymentReceipt recordPayment(long chargeId, BigDecimal amount, String payerName, LocalDate paidOn,
                                         PaymentMethod method, String reference, String note, long userId,
                                         BigDecimal expectedBalance) throws SQLException {
-        String paymentReference = reference == null ? "" : reference.strip();
-        if (paymentReference.isEmpty() || paymentReference.length() > 120) {
-            throw new IllegalArgumentException("Mã giao dịch phải có từ 1 đến 120 ký tự.");
-        }
+        String paymentReference = BillingRules.paymentReference(method, reference);
         return inPaymentTransaction(database, connection -> {
             lockReference(connection, paymentReference);
             BankTransactionRepository.requireOutsideStatement(connection, paymentReference);
@@ -2086,9 +2298,9 @@ public final class AppRepository {
         }
     }
 
-    public java.util.Map<String, BigDecimal> paymentCashByFeeForMonth(YearMonth month) throws SQLException {
+    public List<com.bluemoon.model.Domain.FeeCash> paymentCashByFeeForMonth(YearMonth month) throws SQLException {
         String sql = """
-                SELECT f.name, SUM(activity.amount) AS received
+                SELECT f.id, f.code, f.name, SUM(activity.amount) AS received
                 FROM (
                     SELECT charge_id, amount FROM payments WHERE paid_at >= ? AND paid_at < ?
                     UNION ALL
@@ -2098,8 +2310,8 @@ public final class AppRepository {
                 ) activity
                 JOIN charges c ON c.id = activity.charge_id
                 JOIN fee_types f ON f.id = c.fee_type_id
-                GROUP BY f.name
-                ORDER BY f.name
+                GROUP BY f.id, f.code, f.name
+                ORDER BY f.code, f.name, f.id
                 """;
         try (Connection connection = database.openConnection(); PreparedStatement query = connection.prepareStatement(sql)) {
             LocalDate start = month.atDay(1);
@@ -2109,8 +2321,10 @@ public final class AppRepository {
             query.setObject(3, start);
             query.setObject(4, end);
             try (ResultSet result = query.executeQuery()) {
-                var cashByFee = new java.util.LinkedHashMap<String, BigDecimal>();
-                while (result.next()) cashByFee.put(result.getString("name"), result.getBigDecimal("received"));
+                var cashByFee = new ArrayList<com.bluemoon.model.Domain.FeeCash>();
+                while (result.next()) cashByFee.add(new com.bluemoon.model.Domain.FeeCash(
+                        result.getLong("id"), result.getString("code"), result.getString("name"),
+                        result.getBigDecimal("received")));
                 return cashByFee;
             }
         }
@@ -2171,6 +2385,7 @@ public final class AppRepository {
         String sql = """
                 SELECT pm.id, COALESCE(c.apartment_code_snapshot, a.code) AS code,
                        COALESCE(%1$s, a.household_name) AS household_name, f.name AS fee_name,
+                       f.id AS fee_type_id, f.code AS fee_code,
                        CONCAT(LPAD(p.period_month, 2, '0'), '/', p.period_year) AS period_label,
                        pm.paid_at, pm.payer_name, pm.amount, pm.applied_amount,
                        pm.method, pm.reference, pm.note, u.display_name
@@ -2213,11 +2428,72 @@ public final class AppRepository {
                             result.getString("period_label"), result.getObject("paid_at", LocalDateTime.class),
                             result.getString("payer_name"), result.getBigDecimal("amount"),
                             result.getBigDecimal("applied_amount"), PaymentMethod.valueOf(result.getString("method")),
-                            result.getString("reference"), result.getString("note"), result.getString("display_name")));
+                            result.getString("reference"), result.getString("note"), result.getString("display_name"),
+                            result.getLong("fee_type_id"), result.getString("fee_code")));
                 }
             }
         }
         return payments;
+    }
+
+    public Page<PaymentRecord> paymentPage(String search, Long apartmentId, LocalDate paidOn,
+                                            PageRequest page, boolean export) throws SQLException {
+        String base = """
+                SELECT pm.id, COALESCE(c.apartment_code_snapshot, a.code) AS code,
+                       COALESCE(%1$s, a.household_name) AS household_name, f.name AS fee_name,
+                       f.id AS fee_type_id, f.code AS fee_code,
+                       CONCAT(LPAD(p.period_month, 2, '0'), '/', p.period_year) AS period_label,
+                       pm.paid_at, pm.payer_name, pm.amount, pm.applied_amount,
+                       pm.method, pm.reference, pm.note, u.display_name
+                FROM payments pm
+                JOIN charges c ON c.id = pm.charge_id
+                JOIN apartments a ON a.id = c.apartment_id
+                JOIN fee_types f ON f.id = c.fee_type_id
+                JOIN billing_periods p ON p.id = c.billing_period_id
+                JOIN app_users u ON u.id = pm.recorded_by
+                WHERE (? IS NULL OR (c.apartment_id = ? AND NOT EXISTS (
+                    SELECT 1 FROM household_handovers h WHERE h.apartment_id = a.id AND pm.id <= h.last_payment)))
+                  AND (? = '' OR a.code LIKE ? OR a.household_name LIKE ? OR f.name LIKE ?
+                             OR pm.payer_name LIKE ? OR pm.reference LIKE ? OR pm.note LIKE ?
+                             OR c.apartment_code_snapshot LIKE ? OR %1$s LIKE ?
+                             OR CONCAT('PT-', pm.id) = UPPER(?))
+                  AND (? IS NULL OR (pm.paid_at >= ? AND pm.paid_at < ?))
+                """.formatted(householdSnapshot(apartmentId));
+        List<Object> params = new ArrayList<>();
+        params.add(apartmentId);
+        params.add(apartmentId);
+        String term = search == null ? "" : search.trim();
+        String pattern = "%" + term + "%";
+        params.add(term);
+        for (int index = 0; index < 8; index++) params.add(pattern);
+        params.add(term);
+        params.add(paidOn);
+        params.add(paidOn == null ? null : paidOn.atStartOfDay());
+        params.add(paidOn == null ? null : paidOn.plusDays(1).atStartOfDay());
+        String sql = "WITH filtered AS (" + base + ") "
+                + selectFiltered("COUNT(*) AS total_rows", "paid_at DESC, id DESC", page, export, params);
+        List<PaymentRecord> payments = new ArrayList<>();
+        long total = 0;
+        try (Connection connection = database.openConnection(); PreparedStatement query = connection.prepareStatement(sql)) {
+            for (int index = 0; index < params.size(); index++) query.setObject(index + 1, params.get(index));
+            try (ResultSet result = query.executeQuery()) {
+                while (result.next()) {
+                    if (page != null) {
+                        total = result.getLong("total_rows");
+                        if (result.getObject("id") == null) break;
+                    }
+                    payments.add(new PaymentRecord(result.getLong("id"), result.getString("code"),
+                            result.getString("household_name"), result.getString("fee_name"),
+                            result.getString("period_label"), result.getObject("paid_at", LocalDateTime.class),
+                            result.getString("payer_name"), result.getBigDecimal("amount"),
+                            result.getBigDecimal("applied_amount"), PaymentMethod.valueOf(result.getString("method")),
+                            result.getString("reference"), result.getString("note"), result.getString("display_name"),
+                            result.getLong("fee_type_id"), result.getString("fee_code")));
+                }
+            }
+        }
+        checkExportSize(export, payments.size());
+        return new Page<>(payments, page == null ? payments.size() : total);
     }
 
     public List<PaymentApplication> listPaymentApplications(long chargeId, long apartmentId) throws SQLException {
@@ -2257,8 +2533,8 @@ public final class AppRepository {
 
     public List<ContributionRecord> listContributions(Long feeTypeId, Long apartmentId) throws SQLException {
         String sql = """
-                SELECT c.id, a.code, a.household_name, f.name AS fee_name, c.received_on,
-                       c.amount, c.method, c.reference, c.note, u.display_name
+                SELECT c.id, a.code, a.household_name, f.name AS fee_name, f.id AS fee_type_id, f.code AS fee_code,
+                       c.received_on, c.amount, c.method, c.reference, c.note, u.display_name
                 FROM contributions c
                 JOIN apartments a ON a.id = c.apartment_id
                 JOIN fee_types f ON f.id = c.fee_type_id
@@ -2278,7 +2554,8 @@ public final class AppRepository {
                         result.getString("code"), result.getString("household_name"), result.getString("fee_name"),
                         result.getDate("received_on").toLocalDate(), result.getBigDecimal("amount"),
                         PaymentMethod.valueOf(result.getString("method")), result.getString("reference"),
-                        result.getString("note"), result.getString("display_name")));
+                        result.getString("note"), result.getString("display_name"),
+                        result.getLong("fee_type_id"), result.getString("fee_code")));
             }
         }
         return records;

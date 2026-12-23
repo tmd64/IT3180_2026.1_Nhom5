@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS contractors (
     id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(120) NOT NULL,
     service VARCHAR(100) NOT NULL,
-    phone VARCHAR(20) NULL,
+    phone VARCHAR(32) NULL,
     created_by BIGINT NOT NULL,
     UNIQUE KEY uq_contractor_service (name, service),
     FOREIGN KEY (created_by) REFERENCES app_users(id),

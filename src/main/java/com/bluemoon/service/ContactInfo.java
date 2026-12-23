@@ -34,6 +34,26 @@ public record ContactInfo(String email, String phone) {
         return normalized;
     }
 
+    public static String normalizeDirectoryPhone(String value) {
+        String raw = value == null ? "" : value.trim();
+        var extension = java.util.regex.Pattern
+                .compile("^(.*?)(?:\\s*(?:ext\\.?|x|#|nhánh|máy lẻ)\\s*(\\d{1,6}))?$",
+                        java.util.regex.Pattern.CASE_INSENSITIVE).matcher(raw);
+        if (!extension.matches()) throw new IllegalArgumentException("Số điện thoại chưa đúng định dạng.");
+        String normalized = extension.group(1).trim().replaceAll("[\\s().-]", "");
+        if (normalized.startsWith("+84")) normalized = "0" + normalized.substring(3);
+        else if (normalized.startsWith("84") && normalized.length() >= 11 && normalized.length() <= 12) {
+            normalized = "0" + normalized.substring(2);
+        }
+        if (!normalized.matches("0\\d{9}|02\\d{8,9}")) {
+            throw new IllegalArgumentException("Số điện thoại chưa đúng định dạng. Dùng số di động 10 chữ số "
+                    + "hoặc số máy bàn có mã vùng 02, máy lẻ tối đa 6 chữ số.");
+        }
+        String result = extension.group(2) == null ? normalized : normalized + " ext " + extension.group(2);
+        if (result.length() > 32) throw new IllegalArgumentException("Số điện thoại và máy lẻ quá dài.");
+        return result;
+    }
+
     public static String normalizeLoginIdentifier(String value) {
         String normalized = value == null ? "" : value.trim();
         if (normalized.contains("@")) return normalizeEmail(normalized);

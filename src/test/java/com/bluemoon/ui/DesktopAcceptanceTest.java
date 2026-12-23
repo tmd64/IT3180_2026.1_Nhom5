@@ -274,6 +274,21 @@ class DesktopAcceptanceTest {
             var fields = fx(() -> ((javafx.scene.layout.GridPane) dialog().getContent()).getChildren().stream()
                     .filter(TextField.class::isInstance).map(TextField.class::cast)
                     .collect(java.util.stream.Collectors.toMap(javafx.scene.layout.GridPane::getRowIndex, field -> field)));
+            fx(() -> {
+                var method = (ComboBox<?>) dialog().getContent().lookup(".combo-box");
+                var code = fields.get(5);
+                String generated = code.getText();
+                assertTrue(generated.startsWith("BM-"));
+                method.getSelectionModel().select(1);
+                assertTrue(code.getText().isEmpty());
+                code.setText("BANK-UI");
+                method.getSelectionModel().select(0);
+                assertEquals(generated, code.getText());
+                method.getSelectionModel().select(1);
+                assertEquals("BANK-UI", code.getText());
+                method.getSelectionModel().select(0);
+                return null;
+            });
             var amount = fields.get(1);
             String overpayment = fx(() -> Long.toString(Long.parseLong(amount.getText()) + 1));
             Runnable save = () -> {

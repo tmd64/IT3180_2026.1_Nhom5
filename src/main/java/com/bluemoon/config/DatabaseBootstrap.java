@@ -49,6 +49,9 @@ public final class DatabaseBootstrap {
             for (String module : java.util.List.of("household", "community", "facilities", "latefees")) {
                 applySchema(statement, module);
             }
+            if (columnLength(connection, "contractors", "phone") < 32) {
+                statement.executeUpdate("ALTER TABLE contractors MODIFY phone VARCHAR(32) NULL");
+            }
             if (!columnType(connection, "access_cards", "status").contains("LOCKED")) {
                 statement.executeUpdate("ALTER TABLE access_cards MODIFY status "
                         + "ENUM('ACTIVE', 'LOST', 'RETURNED', 'LOCKED') NOT NULL DEFAULT 'ACTIVE'");
@@ -271,6 +274,19 @@ public final class DatabaseBootstrap {
             }
             if (!hasIndex(connection, "app_users", "uq_app_users_phone")) {
                 statement.executeUpdate("ALTER TABLE app_users ADD UNIQUE KEY uq_app_users_phone (phone)");
+            }
+        }
+    }
+
+    private static int columnLength(Connection connection, String table, String column) throws SQLException {
+        try (var query = connection.prepareStatement("""
+                SELECT CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?
+                """)) {
+            query.setString(1, table);
+            query.setString(2, column);
+            try (var rows = query.executeQuery()) {
+                return rows.next() ? rows.getInt(1) : 0;
             }
         }
     }

@@ -3,6 +3,7 @@ package com.bluemoon.service;
 import com.bluemoon.dao.AppRepository;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.ResidentRequest;
+import com.bluemoon.model.Domain.ResidentRequestEvent;
 import com.bluemoon.model.Domain.ResidentRequestInput;
 import com.bluemoon.model.Domain.RequestStatus;
 import com.bluemoon.model.Domain.Role;
@@ -24,7 +25,18 @@ public final class ResidentRequestService {
         return repository.listResidentRequests(user.apartmentId(), user.id());
     }
 
+    public List<ResidentRequestEvent> events(AppUser user) throws SQLException {
+        AccessRules.requireAnyRole(user, Role.ADMIN, Role.RESIDENT);
+        if (user.role() == Role.ADMIN) return repository.listResidentRequestEvents(null, null);
+        if (user.apartmentId() == null) return List.of();
+        return repository.listResidentRequestEvents(user.apartmentId(), user.id());
+    }
+
     public void save(AppUser user, ResidentRequestInput request) throws SQLException {
+        save(user, request, null);
+    }
+
+    public void save(AppUser user, ResidentRequestInput request, String reopenReason) throws SQLException {
         AccessRules.requireAnyRole(user, Role.ADMIN, Role.RESIDENT);
         if (request == null || request.apartmentId() <= 0 || request.category() == null || request.status() == null
                 || request.id() != null && request.id() <= 0) {
@@ -48,9 +60,12 @@ public final class ResidentRequestService {
                 || handlingNote.length() > 1000) {
             throw new IllegalArgumentException("Kiểm tra tên người báo, tiêu đề, nội dung và ghi chú xử lý.");
         }
+        String reason = clean(reopenReason);
+        if (reason.length() > 500) throw new IllegalArgumentException("Lý do mở lại tối đa 500 ký tự.");
         repository.saveResidentRequest(new ResidentRequestInput(request.id(), request.apartmentId(), reporter,
                 request.category(), subject, description, request.status(),
-                handlingNote.isEmpty() ? null : handlingNote, request.revision()), user.id());
+                handlingNote.isEmpty() ? null : handlingNote, request.revision()), user.id(),
+                reason.isEmpty() ? null : reason);
     }
 
     private static String clean(String value) {

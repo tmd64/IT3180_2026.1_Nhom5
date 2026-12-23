@@ -193,7 +193,7 @@ final class DashboardView extends VBox {
         var count = Ui.label(debts.size() + " căn", "bm-count-tag");
         var bar = row(title, count, Ui.spacer());
         if (period != null && !debts.isEmpty()) bar.getChildren().add(search);
-        if (accountant && period != null && navigation.recordPayment() != null) {
+        if (accountant && period != null && !period.closed() && navigation.recordPayment() != null) {
             bar.getChildren().add(action("Ghi nhận thanh toán", "plus", true,
                     () -> navigation.recordPayment().accept(period.id())));
         }
@@ -350,7 +350,9 @@ final class DashboardView extends VBox {
         }
         if (current.isEmpty() && credit.signum() > 0) bill.getChildren().add(moneyLine("Số dư nộp trước", credit));
         if (older.signum() > 0) bill.getChildren().add(moneyLine("Còn nợ các kỳ trước", older));
-        bill.getChildren().add(bankInformation(data.charges()));
+        bill.getChildren().add(period != null && period.closed()
+                ? Ui.alert(com.bluemoon.model.ResidentNotice.CLOSED_PERIOD, "warning", "alert-triangle")
+                : bankInformation(data.charges()));
         return bill;
     }
 

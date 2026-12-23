@@ -84,6 +84,10 @@ public final class ResidentService {
     }
 
     public void save(AppUser user, Resident resident, boolean replaceHead) throws SQLException {
+        save(user, resident, replaceHead, false);
+    }
+
+    public void save(AppUser user, Resident resident, boolean replaceHead, boolean updateContact) throws SQLException {
         AccessRules.requireRole(user, Role.ADMIN);
         String fullName = resident.fullName() == null ? "" : resident.fullName().trim().replaceAll("\\s+", " ");
         if (!fullName.matches("[\\p{L} ]{2,50}")) {
@@ -133,7 +137,7 @@ public final class ResidentService {
         Resident normalized = new Resident(resident.id(), resident.apartmentId(), fullName, resident.dateOfBirth(),
                 resident.gender(), nationalId, resident.relationship(), resident.moveInDate());
         try {
-            repository.saveResident(normalized, replaceHead);
+            repository.saveResident(normalized, replaceHead, updateContact);
         } catch (SQLException exception) {
             if ("23000".equals(exception.getSQLState())) {
                 throw new IllegalArgumentException("Số CCCD hoặc quan hệ chủ hộ đã tồn tại trong hệ thống.", exception);

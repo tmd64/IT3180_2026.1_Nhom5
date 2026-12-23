@@ -3,6 +3,7 @@ package com.bluemoon.dao;
 import com.bluemoon.config.Database;
 import com.bluemoon.model.BankTransaction;
 import com.bluemoon.model.BankTransaction.Input;
+import com.bluemoon.model.BankTransaction.Receipt;
 import com.bluemoon.model.BankTransaction.TransferMatch;
 import com.bluemoon.model.BankVariance;
 import com.bluemoon.model.Domain.Contribution;
@@ -39,7 +40,7 @@ public final class BankTransactionRepository {
         try (var connection = database.openConnection(); var query = connection.createStatement();
              var result = query.executeQuery(SELECT + " ORDER BY b.booked_on DESC, b.id DESC")) {
             var matches = suggestions(connection);
-            while (result.next()) rows.add(read(result, matches.statements.get(result.getLong("id"))));
+            while (result.next()) rows.add(reviewRow(connection, result, matches));
         }
         return rows;
     }
@@ -57,7 +58,7 @@ public final class BankTransactionRepository {
                 long total = result.getLong("total_rows");
                 var matches = suggestions(connection);
                 do {
-                    if (result.getObject("id") != null) rows.add(read(result, matches.statements.get(result.getLong("id"))));
+                    if (result.getObject("id") != null) rows.add(reviewRow(connection, result, matches));
                 } while (result.next());
                 return new AppRepository.Page<>(rows, total);
             }
@@ -119,8 +120,10 @@ public final class BankTransactionRepository {
         var exceptions = new ArrayList<BankVariance.Item>();
         try (var query = connection.prepareStatement("""
                 SELECT b.id, b.reference, b.booked_on, b.amount, b.payment_id, b.contribution_id,
-                       b.description, s.charge_id AS reported_charge, s.reference AS reported_reference
-                FROM bank_transactions b LEFT JOIN transfer_submissions s
+                       b.description, s.charge_id AS reported_charge, s.reference AS reported_reference,
+                       IF(b.matched_by IS NOT NULL AND s.payment_id IS NULL, p.charge_id, NULL) AS verified_charge
+                FROM bank_transactions b LEFT JOIN payments p ON p.id = b.payment_id
+                LEFT JOIN transfer_submissions s
                   ON s.payment_id = b.payment_id AND s.status = 'CONFIRMED'
                 WHERE b.booked_on >= ? AND b.booked_on < ?
                 """)) {
@@ -135,13 +138,16 @@ public final class BankTransactionRepository {
                     importedTotal = importedTotal.add(item.amount());
                     var receipt = unmatched.get(link);
                     Long reportedCharge = result.getObject("reported_charge", Long.class);
-                    boolean linkedReport = reportedCharge != null && reportedCharge.equals(chargeFromDescription(result.getString("description")))
+                    Long described = chargeFromDescription(result.getString("description"));
+                    boolean verified = described != null && described.equals(result.getObject("verified_charge", Long.class));
+                    boolean linkedReport = reportedCharge != null && reportedCharge.equals(described)
                             && receipt != null && result.getString("reported_reference").equalsIgnoreCase(receipt.reference());
                     // Bank credit can land up to three days after the reported transfer date.
                     boolean receiptDay = receipt != null && (item.date().equals(receipt.date())
                             || (linkedReport && Math.abs(ChronoUnit.DAYS.between(receipt.date(), item.date())) <= 3));
-                    if (receiptDay && item.amount().compareTo(receipt.amount()) == 0 && receipt.reference() != null
-                            && (linkedReport || item.reference().strip().equalsIgnoreCase(receipt.reference().strip()))) {
+                    if (receiptDay && item.amount().compareTo(receipt.amount()) == 0
+                            && (verified || linkedReport || (receipt.reference() != null
+                            && item.reference().strip().equalsIgnoreCase(receipt.reference().strip())))) {
                         unmatched.remove(link);
                     } else {
                         exceptions.add(item);
@@ -166,47 +172,86 @@ public final class BankTransactionRepository {
             // Lock overlapping batches in a stable order, but apply charges in statement order.
             var references = inputs.stream().map(Input::reference).sorted(String.CASE_INSENSITIVE_ORDER).distinct().toList();
             for (String reference : references) AppRepository.lockReference(connection, reference);
+            var seen = new java.util.TreeMap<String, Input>(String.CASE_INSENSITIVE_ORDER);
+            var remaining = new HashMap<Long, BigDecimal>();
+            var errors = new ArrayList<String>();
+            var plans = new ArrayList<ImportPlan>();
+            boolean locked = false;
+            for (int i = 0; i < inputs.size(); i++) {
+                Input input = inputs.get(i);
+                try {
+                    Input duplicate = seen.putIfAbsent(input.reference(), input);
+                    if (duplicate != null) {
+                        requireSame(duplicate, input);
+                        continue;
+                    }
+                    plans.add(plan(connection, input, remaining));
+                } catch (IllegalArgumentException | IllegalStateException problem) {
+                    locked |= problem instanceof IllegalStateException;
+                    errors.add("Giao dịch số " + (i + 1) + " — " + input.reference() + ": " + problem.getMessage());
+                }
+            }
+            if (locked) throw new IllegalStateException(String.join("\n", errors));
+            if (!errors.isEmpty()) throw new IllegalArgumentException(String.join("\n", errors));
+
             int inserted = 0;
-            for (Input input : inputs) {
-                var existing = byReference(connection, input.reference());
-                if (existing != null) {
-                    var previous = existing.input();
-                    if (!previous.date().equals(input.date()) || previous.amount().compareTo(input.amount()) != 0
-                            || !previous.payer().equals(input.payer()) || !previous.description().equals(input.description())) {
-                        throw new IllegalArgumentException("Dữ liệu sao kê khác với giao dịch đã nhập: " + input.reference());
-                    }
-                    if (existing.pending() && hasPaymentReference(connection, input.reference())) {
-                        linkExisting(connection, existing.id(), input, accountantId);
-                    }
-                    continue;
+            for (var plan : plans) {
+                Input input = plan.input();
+                Long id = plan.existing();
+                if (id == null) {
+                    id = insert(connection, input, accountantId);
+                    inserted++;
                 }
-                PeriodLock.requireOpen(connection, input.date());
-                long id = insert(connection, input, accountantId);
-                inserted++;
-                var contribution = contribution(connection, input.reference());
-                if (contribution != null) {
-                    if (contribution.matches(input) && !hasPaymentReference(connection, input.reference())) {
-                        link(connection, id, accountantId, null, contribution.id());
-                    }
-                    // Even a conflicting contribution must not fall through to automatic BM charge posting.
-                    continue;
-                }
-                if (hasPaymentReference(connection, input.reference())) {
-                    linkExisting(connection, id, input, accountantId);
-                    continue;
-                }
-                Long chargeId = chargeFromDescription(input.description());
-                if (chargeId != null) {
-                    var ledger = AppRepository.lockChargeLedger(connection, chargeId);
-                    if (ledger != null && input.amount().compareTo(ledger.balance()) <= 0
-                            && !hasRelatedSubmission(connection, input, chargeId)) {
-                        long payment = post(connection, input, accountantId, chargeId, ledger.balance());
-                        link(connection, id, accountantId, payment, null);
-                    }
+                if (plan.linkReceipt()) linkExisting(connection, id, input, accountantId);
+                else if (plan.contribution() != null) link(connection, id, accountantId, null, plan.contribution());
+                else if (plan.charge() != null) {
+                    long payment = post(connection, input, accountantId, plan.charge(), plan.balance());
+                    link(connection, id, accountantId, payment, null);
                 }
             }
             return inserted;
         });
+    }
+
+    private record ImportPlan(Input input, Long existing, boolean linkReceipt, Long contribution, Long charge,
+                              BigDecimal balance) {}
+
+    private static void requireSame(Input previous, Input input) {
+        if (!previous.date().equals(input.date()) || previous.amount().compareTo(input.amount()) != 0
+                || !previous.payer().equals(input.payer()) || !previous.description().equals(input.description())) {
+            throw new IllegalArgumentException("Dữ liệu sao kê khác với giao dịch đã nhập: " + input.reference());
+        }
+    }
+
+    // Validate every row before inserting the first. Reserve balances in statement order under the charge locks.
+    private static ImportPlan plan(Connection connection, Input input, HashMap<Long, BigDecimal> remaining) throws SQLException {
+        var existing = byReference(connection, input.reference());
+        if (existing != null) {
+            requireSame(existing.input(), input);
+            return new ImportPlan(input, existing.id(), existing.pending() && hasPaymentReference(connection, input.reference()),
+                    null, null, null);
+        }
+        PeriodLock.requireOpen(connection, input.date());
+        var contribution = contribution(connection, input.reference());
+        boolean receipt = hasPaymentReference(connection, input.reference());
+        if (contribution != null) {
+            return new ImportPlan(input, null, false, contribution.matches(input) && !receipt ? contribution.id() : null, null, null);
+        }
+        Long charge = chargeFromDescription(input.description());
+        if (!receipt && charge != null) {
+            if (!remaining.containsKey(charge)) {
+                var ledger = AppRepository.lockChargeLedger(connection, charge);
+                if (ledger != null) remaining.put(charge, ledger.balance());
+            }
+            var balance = remaining.get(charge);
+            if (balance != null && input.amount().compareTo(balance) <= 0 && !hasRelatedSubmission(connection, input, charge)
+                    && directReceipts(connection, input, charge).isEmpty()) {
+                PeriodLock.requireOpenCharge(connection, charge);
+                remaining.put(charge, balance.subtract(input.amount()));
+                return new ImportPlan(input, null, false, null, charge, balance);
+            }
+        }
+        return new ImportPlan(input, null, receipt, null, null, null);
     }
 
     // Older imports skipped confirmed transfers when the payer omitted the BM code.
@@ -266,7 +311,25 @@ public final class BankTransactionRepository {
         });
     }
 
-    public long match(long id, long chargeId, BigDecimal expectedBalance, long accountantId) throws SQLException {
+    public long linkReceipt(long id, long receipt, long accountantId) throws SQLException {
+        return AppRepository.inPaymentTransaction(database, connection -> {
+            var row = lockStatement(connection, id);
+            if (row.paymentId() != null && row.paymentId() == receipt) return receipt;
+            Long charge = chargeFromDescription(row.input().description());
+            if (!row.pending() || charge == null || AppRepository.lockChargeLedger(connection, charge) == null
+                    || hasPaymentReference(connection, row.input().reference())
+                    || contribution(connection, row.input().reference()) != null
+                    || hasRelatedSubmission(connection, row.input(), charge)
+                    || directReceipts(connection, row.input(), charge).stream().noneMatch(p -> p.id() == receipt)) {
+                throw new IllegalStateException("Phiếu thu không còn phù hợp. Hãy kiểm tra lại sao kê.");
+            }
+            PeriodLock.requireOpenCharge(connection, charge);
+            link(connection, id, accountantId, receipt, null);
+            return receipt;
+        });
+    }
+
+    public long match(long id, long chargeId, BigDecimal expectedBalance, long accountantId, boolean separate) throws SQLException {
         return AppRepository.inPaymentTransaction(database, connection -> {
             var suggestion = suggestions(connection).statements.get(id);
             if (suggestion != null) {
@@ -292,6 +355,10 @@ public final class BankTransactionRepository {
             AppRepository.lockChargeLedger(connection, chargeId);
             if (suggestions(connection).statements.containsKey(id) || hasRelatedSubmission(connection, row.input(), chargeId)) {
                 throw new IllegalArgumentException("Hãy kiểm tra báo chuyển khoản của cư dân trước khi ghép.");
+            }
+            Long described = chargeFromDescription(row.input().description());
+            if (!separate && described != null && !directReceipts(connection, row.input(), described).isEmpty()) {
+                throw new IllegalStateException("Đã có phiếu thu tương tự. Hãy ghép phiếu hoặc xác nhận giao dịch riêng.");
             }
             long payment = post(connection, row.input(), accountantId, chargeId, expectedBalance);
             link(connection, id, accountantId, payment, null);
@@ -349,15 +416,42 @@ public final class BankTransactionRepository {
         }
     }
 
-    private static BankTransaction read(ResultSet result) throws SQLException {
-        return read(result, null);
+    private static BankTransaction reviewRow(Connection connection, ResultSet result, Suggestions matches) throws SQLException {
+        var row = read(result);
+        if (!row.pending()) return row;
+        var transfer = matches.statements.get(row.id());
+        Long charge = chargeFromDescription(row.input().description());
+        List<Receipt> receipts = charge == null || transfer != null || hasPaymentReference(connection, row.input().reference())
+                ? List.of() : directReceipts(connection, row.input(), charge);
+        return new BankTransaction(row.id(), row.input(), null, null, null, transfer, receipts);
     }
 
-    private static BankTransaction read(ResultSet result, TransferMatch transfer) throws SQLException {
+    private static BankTransaction read(ResultSet result) throws SQLException {
         var input = new Input(result.getString("reference").strip(), result.getObject("booked_on", LocalDate.class),
                 result.getBigDecimal("amount"), result.getString("payer_name"), result.getString("description"));
         return new BankTransaction(result.getLong("id"), input, result.getObject("payment_id", Long.class),
-                result.getObject("charge_id", Long.class), result.getObject("contribution_id", Long.class), transfer);
+                result.getObject("charge_id", Long.class), result.getObject("contribution_id", Long.class), null, List.of());
+    }
+
+    private static List<Receipt> directReceipts(Connection connection, Input input, long charge) throws SQLException {
+        // Banks can abbreviate payer names. Treat coincidence as a warning, never proof of identity.
+        try (var query = connection.prepareStatement("""
+                SELECT p.id, p.reference, p.payer_name FROM payments p
+                WHERE p.charge_id = ? AND DATE(p.paid_at) = ? AND p.amount = ? AND p.method = 'BANK_TRANSFER'
+                  AND NOT EXISTS (SELECT 1 FROM bank_transactions b WHERE b.payment_id = p.id)
+                  AND NOT EXISTS (SELECT 1 FROM transfer_submissions s WHERE s.payment_id = p.id)
+                  AND NOT EXISTS (SELECT 1 FROM payment_corrections pc WHERE pc.payment_id = p.id AND pc.kind = 'VOID')
+                ORDER BY p.id
+                """)) {
+            query.setLong(1, charge);
+            query.setObject(2, input.date());
+            query.setBigDecimal(3, input.amount());
+            var receipts = new ArrayList<Receipt>();
+            try (var rs = query.executeQuery()) {
+                while (rs.next()) receipts.add(new Receipt(rs.getLong(1), rs.getString(2), rs.getString(3)));
+            }
+            return receipts;
+        }
     }
 
     private static long insert(Connection connection, Input input, long accountantId) throws SQLException {
@@ -444,7 +538,7 @@ public final class BankTransactionRepository {
         // Resolve over the entire pending set before pagination. Exact codes take precedence over BM hints.
         try (var query = connection.createStatement(); var rows = query.executeQuery("""
                 SELECT b.id, b.reference, b.description, s.id AS submission, s.reference AS reported, s.charge_id,
-                       s.payment_id, UPPER(s.active_reference) = b.reference_key AS same_code,
+                       ch.amount - %s AS balance, s.payment_id, UPPER(s.active_reference) = b.reference_key AS same_code,
                        s.amount = b.amount
                          AND p.id IS NULL AND c.id IS NULL AND rc.id IS NULL
                          AND ((s.status = 'PENDING' AND s.transferred_on = b.booked_on AND rp.id IS NULL) OR
@@ -454,7 +548,7 @@ public final class BankTransactionRepository {
                                AND ABS(DATEDIFF(DATE(rp.paid_at), b.booked_on)) <= 3
                                AND NOT EXISTS (SELECT 1 FROM payment_corrections pc WHERE pc.payment_id = rp.id AND pc.kind = 'VOID')))
                          AS compatible
-                FROM transfer_submissions s JOIN bank_transactions b
+                FROM transfer_submissions s JOIN charges ch ON ch.id = s.charge_id JOIN bank_transactions b
                   ON UPPER(s.active_reference) = b.reference_key OR (s.amount = b.amount
                       AND LOCATE(CONCAT('BM', s.charge_id), UPPER(b.description)) > 0
                       AND NOT EXISTS (SELECT 1 FROM bank_transactions x WHERE x.reference_key = UPPER(s.reference))
@@ -466,7 +560,7 @@ public final class BankTransactionRepository {
                 WHERE b.payment_id IS NULL AND b.contribution_id IS NULL
                   AND (s.status = 'PENDING' OR (s.status = 'CONFIRMED' AND ABS(DATEDIFF(s.transferred_on, b.booked_on)) <= 3
                        AND NOT EXISTS (SELECT 1 FROM bank_transactions linked WHERE linked.payment_id = s.payment_id)))
-                """)) {
+                """.formatted(AppRepository.chargePaidSql("ch.id")))) {
             while (rows.next()) {
                 String description = rows.getString("description");
                 Long bm = chargeFromDescription(description);
@@ -479,7 +573,8 @@ public final class BankTransactionRepository {
                 TransferMatch candidate = rows.getBoolean("compatible")
                         && (!sameCode || reference.equalsIgnoreCase(reported))
                         && (sameCharge || !CHARGE_REFERENCE.matcher(description).find())
-                        ? new TransferMatch(id, reference, submission, reported, charge, rows.getObject("payment_id", Long.class)) : null;
+                        ? new TransferMatch(id, reference, submission, reported, charge, rows.getObject("payment_id", Long.class),
+                                rows.getBigDecimal("balance")) : null;
                 matches.statements.put(id, matches.statements.containsKey(id) ? null : candidate);
                 matches.reports.put(submission, matches.reports.containsKey(submission) ? null : candidate);
             }

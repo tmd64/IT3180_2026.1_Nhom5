@@ -53,7 +53,7 @@ public final class FacilitiesService {
         }
         try {
             repository.addContractor(user, name.strip(), service.strip(),
-                    phone == null || phone.isBlank() ? null : ContactInfo.normalizePhone(phone));
+                    phone == null || phone.isBlank() ? null : ContactInfo.normalizeDirectoryPhone(phone));
         } catch (SQLException ex) {
             if (ex.getErrorCode() == 1062) throw new IllegalArgumentException("Nhà thầu đã có dịch vụ này.");
             throw ex;

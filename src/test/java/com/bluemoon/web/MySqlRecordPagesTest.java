@@ -288,6 +288,15 @@ class MySqlRecordPagesTest {
         assertFalse(requests.contains("name=\"reporterName\""));
         assertTrue(requests.contains("<dt>Người báo</dt><dd>Cư dân</dd>"));
         assertTrue(admin.html("/requests").contains("name=\"reporterName\""));
+        var shortTitle = new HashMap<>(Map.of("apartmentId", apartment.toString(), "reporterName", "Giả mạo",
+                "category", "MAINTENANCE", "subject", "QA", "description", "Mô tả <giữ lại>"));
+        resident.post("/requests?new=1", "/requests/save", shortTitle);
+        assertTrue(repository.listResidentRequests(null, null).isEmpty());
+        String keptDraft = resident.html("/requests");
+        assertTrue(keptDraft.contains("id=\"request-editor\" open"));
+        assertTrue(keptDraft.contains("minlength=\"3\""));
+        assertTrue(keptDraft.contains("Mô tả &lt;giữ lại&gt;"));
+        assertTrue(Pattern.compile("name=\"subject\"[^>]*autofocus").matcher(keptDraft).find());
         var request = new HashMap<>(Map.of("apartmentId", apartment.toString(), "reporterName", "Giả mạo",
                 "category", "OTHER", "subject", "Kiểm tra", "description", "QA", "handlingNote", "Staff only"));
         resident.post("/requests", "/requests/save", request);
@@ -328,6 +337,26 @@ class MySqlRecordPagesTest {
         String reviewed = resident.html(ratings);
         assertTrue(reviewed.contains("Chi tiết") && reviewed.contains("4/5") && reviewed.contains("&lt;Tốt&gt;"));
         assertFalse(reviewed.contains("/community/rate"));
+        var reopen = new HashMap<>(Map.of("id", Long.toString(saved.id()), "apartmentId", apartment.toString(),
+                "reporterName", saved.reporterName(), "category", "MAINTENANCE", "subject", saved.subject(),
+                "description", saved.description(), "status", "IN_PROGRESS", "revision", "2"));
+        admin.post(edit, "/requests/save", reopen);
+        assertEquals("RESOLVED", repository.listResidentRequests(null, null).getFirst().status().name());
+        assertTrue(admin.html("/requests").contains("Nhập lý do mở lại"));
+        reopen.put("reopenReason", "Cư dân báo lỗi lại");
+        admin.post(edit, "/requests/save", reopen);
+        var reopened = repository.listResidentRequests(null, null).getFirst();
+        assertEquals("IN_PROGRESS", reopened.status().name());
+        var history = repository.listResidentRequestEvents(null, null).stream()
+                .filter(event -> event.requestId() == saved.id()).toList();
+        assertEquals(3, history.size());
+        assertEquals("Cư dân báo lỗi lại", history.getLast().reason());
+        assertEquals("Quản trị", history.getLast().actor());
+        String editPage = admin.html(edit);
+        assertTrue(editPage.contains("Cư dân báo lỗi lại") && editPage.contains("Lịch sử xử lý"));
+        String retained = resident.html(ratings);
+        assertTrue(retained.contains("4/5") && retained.contains("Đang xử lý"));
+        assertFalse(retained.contains("/community/rate"));
     }
 
     private static void verifyHouseholdActivation(AppRepository repository, Browser admin, Browser resident, Long apartment) throws Exception {

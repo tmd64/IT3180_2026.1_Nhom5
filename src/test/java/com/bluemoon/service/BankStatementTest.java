@@ -60,6 +60,13 @@ class BankStatementTest {
     }
 
     @Test
+    void reportsAllInvalidStatementRecordsTogether() {
+        var error = assertThrows(IllegalArgumentException.class, () -> BankReconciliationService.readStatement(
+                new StringReader(HEADER + "A,2025-01-01,1,QA,BM1\nB,2025-02-30,2,QA,BM1\nC,2025-01-01,3,,BM1\nD,too,few\n")));
+        for (int row = 2; row <= 4; row++) org.junit.jupiter.api.Assertions.assertTrue(error.getMessage().contains("số " + row));
+    }
+
+    @Test
     void rejectsIncorrectHeadersAndAmbiguousMoney() {
         assertThrows(IllegalArgumentException.class, () -> BankReconciliationService.readStatement(
                 new StringReader("reference,date,total,payer,description\n")));
