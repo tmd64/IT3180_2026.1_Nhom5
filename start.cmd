@@ -15,11 +15,7 @@ if errorlevel 1 (
     exit /b 1
 )
 set "compose=docker compose -f compose.demo.yaml"
-%compose% up -d --no-recreate --wait mysql || exit /b 1
-rem Existing volumes skip docker-entrypoint-initdb.d. Only add missing demo logins.
-call :sql src\main\resources\db\household.sql || exit /b 1
-call :sql database\demo-accounts.sql || exit /b 1
-
+%compose% up -d --wait mysql || exit /b 1
 set "BLUEMOON_PROFILE=demo"
 set "BLUEMOON_DB_URL=jdbc:mysql://127.0.0.1:3308/bluemoon"
 set "BLUEMOON_DB_USER="
@@ -28,8 +24,4 @@ set "BLUEMOON_WITH_WEB=true"
 set "BLUEMOON_DESKTOP_DEMO_OTP=true"
 set "BLUEMOON_WEB_DEMO_OTP=true"
 call "%~dp0mvnw.cmd" javafx:run
-exit /b %errorlevel%
-
-:sql
-%compose% exec -T mysql sh -c "MYSQL_PWD=$MYSQL_PASSWORD mysql --default-character-set=utf8mb4 -u$MYSQL_USER $MYSQL_DATABASE" < "%~1"
 exit /b %errorlevel%

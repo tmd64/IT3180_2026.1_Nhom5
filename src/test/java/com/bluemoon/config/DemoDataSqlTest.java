@@ -16,16 +16,22 @@ class DemoDataSqlTest {
     private static final Path DEMO_DATA = Path.of("database", "demo-data.sql");
 
     @Test
-    void expandedLoginsCoverEachDemoResidentOnce() throws IOException {
+    void demoLoginsCoverEachAdultAndLinkToCommunityActivities() throws IOException {
         String base = Files.readString(DEMO_DATA);
         String expanded = Files.readString(Path.of("database", "demo-expanded.sql"));
         String accounts = Files.readString(Path.of("database", "demo-accounts.sql"));
         var people = new HashSet<String>();
-        var rows = Pattern.compile("'([ABC]\\d+)'(?: AS code)?, '([^']+)'(?: AS full_name)?, '(\\d{4}-\\d{2}-\\d{2})'")
+        var rows = Pattern.compile("'([ABC]\\d+)'(?: AS code)?,\\s*'([^']+)'(?: AS full_name)?,\\s*'(\\d{4}-\\d{2}-\\d{2})'")
                 .matcher(base.substring(base.indexOf("INSERT INTO residents"), base.indexOf(';', base.indexOf("INSERT INTO residents")))
                         + expanded.substring(expanded.indexOf("INSERT INTO demo_person"), expanded.indexOf("INSERT INTO residents")));
         while (rows.find()) people.add(rows.group(1) + "/" + rows.group(2) + "/" + rows.group(3));
-        assertEquals(322, people.size());
+        assertEquals(41, people.size());
+        var households = people.stream().collect(java.util.stream.Collectors.groupingBy(
+                person -> person.substring(0, person.indexOf('/')), java.util.stream.Collectors.counting()));
+        assertEquals(12, households.size());
+        assertTrue(households.values().stream().allMatch(size -> size >= 3 && size <= 5));
+        people.removeIf(person -> person.substring(person.lastIndexOf('/') + 1).compareTo("2008-09-01") > 0);
+        assertEquals(28, people.size());
         assertTrue(people.remove("A101/Nguyễn Minh An/1985-03-12")); // Existing resident login.
         var logins = new HashSet<String>();
         var entries = Pattern.compile("'(([abc]\\d+)(?:\\.\\d+)?)', '([^']+)', '(\\d{4}-\\d{2}-\\d{2})'").matcher(accounts);
@@ -35,6 +41,10 @@ class DemoDataSqlTest {
                     + entries.group(3) + "/" + entries.group(4)));
         }
         assertTrue(people.isEmpty(), "Missing resident logins");
+        logins.add("nguyen.minh.an");
+        String activities = Files.readString(Path.of("database", "demo-activity.sql"));
+        String visits = activities.substring(activities.indexOf("INSERT INTO demo_visit"), activities.indexOf("UPDATE resident_requests"));
+        for (String login : logins) assertTrue(visits.contains("('" + login + "',"), login);
     }
 
     @Test

@@ -30,7 +30,7 @@
 
 | Phiên bản | Dữ liệu và tài khoản |
 | :--- | :--- |
-| [Desktop + web trên Windows](#mở-desktop-và-web-bằng-một-lệnh) | Chạy `start.cmd` để mở cả hai với 118 căn hộ và tài khoản cho từng cư dân. |
+| [Desktop + web trên Windows](#mở-desktop-và-web-bằng-một-lệnh) | Chạy `start.cmd` để mở cả hai với 12 hộ và 28 tài khoản cư dân. |
 | [Desktop trên Windows](#chạy-ứng-dụng-desktop) | Có sẵn căn hộ, kỳ thu và ba tài khoản mẫu khi khởi tạo MySQL lần đầu. |
 | [Web cục bộ](#chạy-web-dùng-chung-dữ-liệu-desktop) | Dùng chung tài khoản, bảng kê và phiếu thu với desktop. |
 | [Web HTTPS độc lập](#chạy-web-https-độc-lập) | Dùng MySQL riêng. Bạn tạo quản trị viên đầu tiên tại `/setup`. |
@@ -58,7 +58,7 @@ Trên Windows, cài Docker Desktop (Compose 2.24.4 trở lên) và JDK 25. Tại
 
 Lệnh này tìm JDK 25 trong `.tools\jdk25\jdk-25*`, sau đó dùng `JAVA_HOME` hoặc `PATH` nếu cần. Lệnh tự khởi động Docker Desktop trên các phiên bản hỗ trợ `docker desktop start`, chờ MySQL demo sẵn sàng rồi mở cửa sổ JavaFX và trình duyệt. Web dùng [http://127.0.0.1:8091](http://127.0.0.1:8091). Nếu cổng này đang bận, ứng dụng chọn cổng trống và in đường dẫn cạnh `BlueMoon Web` trong cửa sổ lệnh.
 
-Cả hai dùng chung [dữ liệu 118 căn hộ](#demo-mở-rộng-với-118-căn-hộ) trên cổng `3308` và OTP mô phỏng. Tải lại trang sau khi thao tác ở cửa sổ kia. **Đóng cửa sổ JavaFX để dừng cả hai.** MySQL giữ lại dữ liệu. Để dừng riêng MySQL demo, chạy `docker compose -f compose.demo.yaml stop`.
+Cả hai dùng chung [dữ liệu theo hộ](#demo-theo-hộ-gia-đình) trên cổng `3308` và OTP mô phỏng. Tải lại trang sau khi thao tác ở cửa sổ kia. **Đóng cửa sổ JavaFX để dừng cả hai.** MySQL giữ lại dữ liệu. Để dừng riêng MySQL demo, chạy `docker compose -f compose.demo.yaml stop`.
 
 ### Chạy ứng dụng desktop
 
@@ -71,7 +71,7 @@ Lệnh đầu khởi động MySQL tại `127.0.0.1:3307` và chờ cơ sở d�
 
 ### Tài khoản mẫu
 
-Khi tạo volume mới, Docker nạp [cấu trúc bảng](src/main/resources/db/schema.sql) và [dữ liệu mẫu](database/demo-data.sql). Dùng các tài khoản sau trên desktop hoặc web cục bộ. Đổi mật khẩu sau lần đăng nhập đầu tiên.
+Khi tạo volume mới, Docker nạp [cấu trúc bảng](src/main/resources/db/schema.sql) và [dữ liệu mẫu](database/demo-data.sql). Ba tài khoản dưới đây dùng được với cả `start.cmd` trên cổng `3308` và MySQL mặc định trên cổng `3307`. Đổi mật khẩu sau lần đăng nhập đầu tiên.
 
 | Vai trò | Email | Số điện thoại | Mật khẩu ban đầu |
 | :--- | :--- | :---: | :---: |
@@ -92,13 +92,13 @@ $env:BLUEMOON_WEB_DEMO_OTP = 'true'
 
 Mở **[http://127.0.0.1:8090](http://127.0.0.1:8090)** trên cùng máy và đăng nhập bằng [tài khoản mẫu](#tài-khoản-mẫu). Khi kế toán ghi phiếu thu trên desktop, cư dân xem số tiền còn nợ trên web sau khi tải lại trang.
 
-### Demo mở rộng với 118 căn hộ
+### Demo theo hộ gia đình
 
-Bộ [dữ liệu giả lập mở rộng](database/demo-expanded.sql) gồm 117 căn đang sử dụng, 1 căn trống, 322 cư dân, 209 hồ sơ xe và 39 yêu cầu. Ba kỳ từ tháng 9 đến tháng 11/2026 có 2.358 khoản phải thu, 2.016 phiếu thu, 1.670 dòng sao kê đã ghép, 61 khoản đóng góp và 18 khoản chi. Kỳ tháng 12 để nhóm tự phát hành.
+Bộ [dữ liệu theo hộ](database/demo-expanded.sql) có 12 căn đang ở và 1 căn trống. Mỗi hộ có từ 3 đến 5 người. Trong 41 nhân khẩu, 28 người trưởng thành có tài khoản riêng, 13 người chưa thành niên có hồ sơ cư trú. [Lịch sử hoạt động](database/demo-activity.sql) gắn từng tài khoản với phiếu thu, báo chuyển khoản, yêu cầu bảo trì và đăng ký khách. Các thành viên trong hộ dùng chung công nợ và quyền bỏ phiếu của căn.
 
-Dùng `.\start.cmd` để [mở cả hai giao diện](#mở-desktop-và-web-bằng-một-lệnh). [Cấu hình demo](compose.demo.yaml) nạp dữ liệu vào volume riêng ở lần khởi tạo đầu tiên. MySQL demo dùng cổng `3308`. Cơ sở dữ liệu mặc định ở cổng `3307` vẫn giữ nguyên.
+Dùng `.\start.cmd` để [mở cả hai giao diện](#mở-desktop-và-web-bằng-một-lệnh). [Cấu hình demo](compose.demo.yaml) giữ cổng `3308` và dùng volume mới `bluemoon-demo_demo-households`. Lần khởi tạo đầu tiên nạp dữ liệu theo hộ. Các lần mở sau giữ thay đổi. Tài khoản tự tạo và mật khẩu đã đổi ở bộ cũ không chuyển sang bộ mới.
 
-**Đăng nhập với từng cư dân.** Bộ demo có 322 tài khoản cư dân, một quản trị viên và một kế toán. Ba [tài khoản mẫu](#tài-khoản-mẫu) giữ nguyên, gồm cả chủ hộ A101. Các tài khoản cư dân bổ sung dùng mật khẩu ban đầu ở dòng **Cư dân** trong bảng trên.
+**Đăng nhập theo hộ.** Ba [tài khoản mẫu](#tài-khoản-mẫu) giữ nguyên email, số điện thoại và mật khẩu ban đầu. Có thể đăng nhập bằng tên `admin`, `le.thu.ngan` hoặc `nguyen.minh.an`. Các tài khoản bổ sung dùng mật khẩu ở dòng **Cư dân**.
 
 | Hồ sơ | Tên đăng nhập | Email mẫu |
 |---|---|---|
@@ -106,9 +106,9 @@ Dùng `.\start.cmd` để [mở cả hai giao diện](#mở-desktop-và-web-bằ
 | Thành viên thứ hai A110 | `a110.2` | `a110.2@example.test` |
 | Thành viên thứ hai A101 | `a101.2` | `a101.2@example.test` |
 
-Tra cứu mã căn viết thường, thêm `.2`, `.3`… cho các thành viên theo [danh sách tài khoản](database/demo-accounts.sql). Tài khoản mới chỉ có quyền cư dân, liên kết với hồ sơ tương ứng. Email dùng miền thử nghiệm. Việc cấp tài khoản không xác minh danh tính hoặc kích hoạt nhận OTP. Nếu đã có dữ liệu demo, chạy `.\start.cmd` một lần để bổ sung tài khoản còn thiếu mà vẫn giữ mật khẩu, trạng thái khóa và dữ liệu đã nhập.
+Tra [danh sách tài khoản](database/demo-accounts.sql) theo mã căn viết thường. Thành viên có thêm đuôi `.2` hoặc `.3`. Tài khoản cư dân đã liên kết với nhân khẩu và số điện thoại hư cấu để thực hành xác minh trong môi trường demo.
 
-Để **chỉ chạy web** với bộ mở rộng, mở PowerShell tại thư mục dự án và chạy
+Để **chỉ chạy web** với dữ liệu theo hộ, mở PowerShell tại thư mục dự án và chạy
 
 ```powershell
 docker compose -f compose.demo.yaml up -d --wait
@@ -124,9 +124,10 @@ Các tab danh sách dùng **25 dòng mỗi trang**. Chọn **Trang trước** ho
 | Tình huống | Dữ liệu để đối chiếu |
 |---|---|
 | Tra cứu nhân khẩu | Căn A613 có bốn người. Căn A204 có một lần tạm vắng trong tháng 11. |
-| Tính phí theo ngày | Đăng ký thêm một xe máy cho B809 từ 16/12/2026 rồi xem trước kỳ 12. Có 800 khoản cho 117 căn, tổng 300.356.323 đ. Sau khi phát hành, riêng xe máy B809 là 36.129 đ. |
+| Phí gửi xe | Căn C1002 có hai xe máy trong tháng 10. Một xe ngừng từ 01/11, phí xe máy giảm từ 140.000 đ xuống 70.000 đ. |
 | Thu nợ và đối soát | A101 còn 380.000 đ phí dịch vụ kỳ 11. Có thể thu 150.000 đ tiền mặt rồi đối chiếu 230.000 đ còn lại bằng sao kê CSV giả lập. |
-| Xem báo cáo | Tháng 9, 10, 11 có sẵn giao dịch và chi phí. Tháng 12 bắt đầu với dòng tiền bằng 0. |
+| Xem báo cáo | Bốn kỳ từ tháng 9 đến tháng 12/2026 đã có thu chi. Kỳ 9 và 10 đã chốt. Hộ A305 còn 50.000 đ nộp trước sau khi nhận tiền hoàn tháng 12. |
+| Cộng đồng | Mở hai tài khoản A110 để xem kết quả biểu quyết chung của căn và lịch sử đăng ký khách riêng của từng người. |
 
 Các hồ sơ bổ sung dùng tên và thông tin liên hệ hư cấu. Chỉ sử dụng trong môi trường demo cục bộ. Khi kết thúc, dừng ứng dụng rồi chạy `docker compose -f compose.demo.yaml stop`. Những thay đổi trong buổi demo được giữ cho lần mở sau. Đóng cửa sổ PowerShell để trở về cấu hình mặc định trong phiên mới.
 
@@ -166,7 +167,7 @@ Docker chạy `cloudflared`, Caddy, Java và MySQL. Lưu lượng đi qua tunnel
 
 > **Tiền nộp trước** · Một căn còn nợ 525.000 đồng và nộp 600.000 đồng. Khi kế toán chọn **Lưu và ghi số dư**, BlueMoon ghi nhận khoản nợ đã thanh toán đủ và giữ 75.000 đồng để trừ vào kỳ sau.
 
-Chính sách [lãi chậm nộp](docs/user-guide/USER_GUIDE.md#thẻ-nhà-thầu-và-lãi-chậm-nộp) mặc định tắt. Khi có văn bản phê duyệt, Ban quản trị chọn khoản phí, thời gian ân hạn, lãi suất năm và ngày hiệu lực.
+Chính sách [lãi chậm nộp](docs/user-guide/USER_GUIDE.md#thẻ-nhà-thầu-và-lãi-chậm-nộp) mặc định tắt. Bộ demo theo hộ có chính sách thủ công cho phí dịch vụ và một quyết định miễn lãi của A407. Khi có văn bản phê duyệt, Ban quản trị chọn khoản phí, thời gian ân hạn, lãi suất năm và ngày hiệu lực.
 
 ### Dữ liệu demo và VietQR
 

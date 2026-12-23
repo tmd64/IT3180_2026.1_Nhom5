@@ -12,16 +12,20 @@ services:
     ports: !override
       - '127.0.0.1:3308:3306'
     volumes: !override
-      - demo-expanded:/var/lib/mysql
+      - demo-households:/var/lib/mysql
       - ./src/main/resources/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./database/demo-data.sql:/docker-entrypoint-initdb.d/02-demo-data.sql:ro
       - ./database/demo-expanded.sql:/docker-entrypoint-initdb.d/03-demo-expanded.sql:ro
       - ./src/main/resources/db/household.sql:/docker-entrypoint-initdb.d/04-household.sql:ro
       - ./database/demo-accounts.sql:/docker-entrypoint-initdb.d/05-demo-accounts.sql:ro
+      - ./src/main/resources/db/community.sql:/docker-entrypoint-initdb.d/06-community.sql:ro
+      - ./src/main/resources/db/facilities.sql:/docker-entrypoint-initdb.d/07-facilities.sql:ro
+      - ./src/main/resources/db/latefees.sql:/docker-entrypoint-initdb.d/08-latefees.sql:ro
+      - ./database/demo-activity.sql:/docker-entrypoint-initdb.d/09-demo-activity.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h127.0.0.1 -u\"$$MYSQL_USER\" -N -s bluemoon -e 'SELECT 1 FROM apartments LIMIT 1' | grep -qx 1"]
       interval: 3s
       timeout: 5s
       retries: 40
 volumes:
-  demo-expanded:
+  demo-households:
