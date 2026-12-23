@@ -95,9 +95,9 @@ Tra mật khẩu ban đầu theo đúng vai trò tại [Tài khoản mẫu trong
 |---|---|
 | Cư trú | 12 căn đang sử dụng, 1 căn trống, 41 nhân khẩu và 22 hồ sơ xe |
 | Tài khoản | 28 tài khoản cư dân, 1 tài khoản ban quản trị và 1 tài khoản kế toán |
-| Nghiệp vụ | 31 yêu cầu, 15 khoản đóng góp và 24 khoản chi |
-| Thu phí | Bốn kỳ từ tháng 9 đến tháng 12/2026. Kỳ tháng 9 và tháng 10 đã chốt |
-| Thực hành | Đối chiếu báo chuyển khoản tháng 12 của A101, A613 hoặc C512 với sao kê chờ ghép |
+| Nghiệp vụ | 31 yêu cầu, 15 khoản đóng góp và 18 khoản chi |
+| Thu phí | Ba kỳ từ tháng 9 đến tháng 11/2026. Kỳ tháng 9 và tháng 10 đã chốt. Tháng 12 chưa phát hành |
+| Thực hành | Tạo kỳ tháng 12/2026 từ 36 hóa đơn tiện ích có sẵn, rồi thử xóa kỳ khi chưa phát sinh giao dịch |
 
 Các lần thực hành làm thay đổi những con số này. Mở lại `start.cmd` giữ dữ liệu và mật khẩu đã lưu. Trước khi làm bài mẫu, xem kỳ đã phát hành chưa và ghi lại số nợ đang hiển thị. Chỉ dùng bộ dữ liệu thực hành khi muốn thử hủy phiếu, bàn giao, gửi hàng loạt hoặc chốt sổ.
 
@@ -1165,7 +1165,7 @@ Khi danh sách trống, rà kỳ đã chốt, khoản đã trả đủ, hạn ch
 
 ### 29.3. Chốt cả năm
 
-1. Kế toán kiểm tra đã phát hành đủ 12 kỳ từ tháng 1 đến tháng 12 của cùng năm. Bộ demo ban đầu chỉ có bốn kỳ nên chưa đủ điều kiện chốt cả năm.
+1. Kế toán kiểm tra đã phát hành đủ 12 kỳ từ tháng 1 đến tháng 12 của cùng năm. Bộ demo ban đầu chỉ có ba kỳ nên chưa đủ điều kiện chốt cả năm.
 2. Đối chiếu báo cáo năm với số từng tháng. Trên máy tính, vào **Kỳ thu**, mở menu của một kỳ đúng năm, chọn **Chốt cả năm** kèm năm hiển thị. Trên web, chọn **Xem sổ → Chốt sổ**, chuyển phạm vi sang **Cả năm** và kiểm tra năm đã chọn.
 3. Kiểm tra phạm vi 12 tháng, nhập lý do, đọc cảnh báo rồi xác nhận. Xem lại trạng thái từng kỳ và lịch sử. Không phát hành các tháng giả chỉ để đủ điều kiện chốt năm.
 
@@ -1282,7 +1282,7 @@ Mở bằng `start.cmd`. Chọn một khoản đang mở còn nợ, chưa có gi
 | Không khởi động được Docker hoặc MySQL | Mở Docker Desktop, chờ sẵn sàng. Chạy `docker compose version` và `docker compose -f compose.demo.yaml ps` từ thư mục dự án. Kiểm tra dịch vụ MySQL demo và cổng 3308. Khi kết nối trở lại, bấm **Kết nối lại** trên ứng dụng |
 | Web không vào được nhưng máy tính vẫn chạy | Dùng địa chỉ in cạnh `BlueMoon Web`. Nếu cổng 8091 bận, ứng dụng có thể chọn cổng khác. Trên điện thoại cần địa chỉ do đơn vị triển khai cấp |
 | Web và máy tính hiện số khác nhau | Làm mới hai bên, so tài khoản, căn, kỳ, bộ lọc và bộ dữ liệu. Kiểm tra có đang dùng lẫn MySQL mặc định 3307 và demo theo hộ 3308 không |
-| Dữ liệu lần trước vẫn còn hoặc tháng 12 đã có kỳ | Bộ demo giữ thay đổi. Chọn kỳ khác phù hợp hoặc dùng bộ thực hành riêng. Không xóa dữ liệu đang dùng để lấy lại con số mẫu |
+| Dữ liệu lần trước vẫn còn hoặc tháng 12 đã có kỳ | Bộ demo giữ thay đổi. Nếu cần về dữ liệu ban đầu, xóa riêng volume demo rồi khởi tạo lại. Thao tác này xóa mọi thay đổi trong bản demo |
 | Đăng nhập đúng nhưng thiếu menu | Xem vai trò ở **Tài khoản của tôi** hoặc thông tin người dùng. Đối chiếu [bảng quyền](#41-bảng-quyền-theo-vai-trò). Nếu quyền vừa đổi, đăng xuất và vào lại |
 | Không nhận OTP | Kiểm tra chế độ mô phỏng, số đã xác minh, giấy tờ, căn và tài khoản còn hoạt động. Nếu mã hết hạn, yêu cầu mã mới. Tránh nhập liên tiếp khi số đang sai |
 | Không thấy người trong danh sách tài khoản phụ hoặc bàn giao | Kiểm tra người đó đang ở đúng căn, có giấy tờ, có hoặc chưa có tài khoản theo loại thao tác, đã xác minh khi cần. Xử lý báo chuyển chờ trước bàn giao |

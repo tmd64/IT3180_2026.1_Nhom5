@@ -67,14 +67,14 @@ INSERT INTO vehicles(apartment_id,vehicle_type,license_plate,registered_by,regis
 SELECT a.id,v.kind,v.plate,@admin_id,DATE_ADD(a.move_in_date, INTERVAL 7 DAY),DATE_ADD(a.move_in_date, INTERVAL 7 DAY)
 FROM demo_vehicle v JOIN apartments a ON a.code=v.code;
 
--- Bốn kỳ có đủ hóa đơn, phí theo diện tích và số ngày gửi xe. Giữ các phiếu đã có của tháng 11.
+-- Ba kỳ có đủ hóa đơn, phí theo diện tích và số ngày gửi xe. Giữ các phiếu đã có của tháng 11.
+-- Tháng 12 chưa phát hành, chỉ có hóa đơn tiện ích chờ lập kỳ để thực hành tạo và xóa kỳ thu.
 UPDATE fee_types SET created_at='2025-12-15 08:30:00';
 UPDATE fee_rates SET created_at='2025-12-15 09:00:00';
 UPDATE billing_periods SET created_at=TIMESTAMP(issue_date,'08:00:00');
 INSERT INTO billing_periods(period_year,period_month,issue_date,due_date,created_by,created_at) VALUES
     (2026,9,'2026-09-01','2026-09-15',@cashier,'2026-09-01 08:00:00'),
-    (2026,10,'2026-10-01','2026-10-15',@cashier,'2026-10-01 08:00:00'),
-    (2026,12,'2026-12-01','2026-12-15',@cashier,'2026-12-01 08:00:00');
+    (2026,10,'2026-10-01','2026-10-15',@cashier,'2026-10-01 08:00:00');
 UPDATE utility_bills SET provider=CASE utility_type WHEN 'ELECTRICITY' THEN 'EVN Hà Nội'
     WHEN 'WATER' THEN 'Nước sạch Hà Nội' ELSE provider END,
     created_at='2026-11-30 16:00:00', updated_at='2026-11-30 16:00:00';
@@ -86,10 +86,12 @@ SELECT 2026,p.period_month,a.id,s.kind,
        s.provider,CONCAT(s.prefix,'-',DATE_FORMAT(p.issue_date,'%y%m'),'-',a.code),@cashier,
        DATE_SUB(p.issue_date,INTERVAL 1 DAY),DATE_SUB(p.issue_date,INTERVAL 1 DAY)
 FROM apartments a JOIN (SELECT apartment_id,COUNT(*) members FROM residents GROUP BY apartment_id) h ON h.apartment_id=a.id
-CROSS JOIN billing_periods p CROSS JOIN (SELECT 'ELECTRICITY' kind,'EVN Hà Nội' provider,'EVN' prefix
+CROSS JOIN (SELECT 9 period_month,'2026-09-01' issue_date UNION ALL SELECT 10,'2026-10-01'
+    UNION ALL SELECT 11,'2026-11-01' UNION ALL SELECT 12,'2026-12-01') p
+CROSS JOIN (SELECT 'ELECTRICITY' kind,'EVN Hà Nội' provider,'EVN' prefix
     UNION ALL SELECT 'WATER','Nước sạch Hà Nội','WATER' UNION ALL SELECT 'INTERNET','VNPT','NET') s
 WHERE NOT EXISTS (SELECT 1 FROM utility_bills b WHERE b.apartment_id=a.id AND b.utility_type=s.kind
-                  AND b.period_year=p.period_year AND b.period_month=p.period_month);
+                  AND b.period_year=2026 AND b.period_month=p.period_month);
 
 CREATE TEMPORARY TABLE demo_parking AS
 SELECT p.id period_id,v.apartment_id,v.vehicle_type,COUNT(*) vehicles,

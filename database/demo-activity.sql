@@ -4,7 +4,7 @@ SET time_zone = '+07:00';
 START TRANSACTION;
 CREATE TEMPORARY TABLE demo_scope(ok TINYINT NOT NULL CHECK (ok=1));
 INSERT INTO demo_scope SELECT @@hostname='bluemoon-demo-mysql' AND DATABASE()='bluemoon'
-    AND (SELECT COUNT(*) FROM household_accounts)=28 AND (SELECT COUNT(*) FROM billing_periods)=4
+    AND (SELECT COUNT(*) FROM household_accounts)=28 AND (SELECT COUNT(*) FROM billing_periods)=3
     AND NOT EXISTS (SELECT 1 FROM community_polls);
 SET @admin_id=(SELECT id FROM app_users WHERE username='admin');
 SET @cashier=(SELECT id FROM app_users WHERE username='le.thu.ngan');
@@ -25,7 +25,7 @@ WITH plan AS (
     SELECT c.id,d.code,d.display_name,f.name,p.period_month m,
            TIMESTAMP(DATE_ADD(p.issue_date,INTERVAL (2+MOD(c.apartment_id*3+p.period_month,10)) DAY),
                      MAKETIME(8+MOD(c.apartment_id,9),MOD(f.id*7+c.apartment_id,60),0)) stamp,
-           IF(f.code='SERVICE' AND p.period_month=12 AND d.code IN ('A101','A508','B703'),FLOOR(c.amount/20000)*10000,c.amount) paid,
+           c.amount paid,
            IF(f.code='UTILITY_WATER' AND MOD(c.apartment_id,3)=0,'CASH','BANK_TRANSFER') method
     FROM charges c JOIN billing_periods p ON p.id=c.billing_period_id JOIN fee_types f ON f.id=c.fee_type_id
     JOIN demo_actor d ON d.apartment_id=c.apartment_id AND d.member_no=CASE
@@ -34,8 +34,6 @@ WITH plan AS (
     LEFT JOIN payments pm ON pm.charge_id=c.id
     WHERE c.amount>0 AND pm.id IS NULL
       AND NOT (p.period_month=11 AND f.code='SERVICE' AND d.code IN ('A508','A613'))
-      AND NOT (p.period_month=12 AND f.code='SERVICE' AND d.code NOT IN ('A101','A508','B703'))
-      AND NOT (p.period_month=12 AND f.code='UTILITY_ELECTRICITY')
 )
 SELECT id,stamp,stamp,display_name,paid,paid,method,CONCAT(IF(method='CASH','PT','GD'),DATE_FORMAT(stamp,'%y%m%d'),'-',code,'-',id),
        CONCAT(name,' tháng ',LPAD(m,2,'0'),'/2026'),@cashier FROM plan ORDER BY stamp,id;
@@ -43,8 +41,8 @@ SELECT id,stamp,stamp,display_name,paid,paid,method,CONCAT(IF(method='CASH','PT'
 -- A305 nộp trước 100.000 đồng tại quầy, sau đó nhận lại một nửa. Phần đã trừ nợ không đổi.
 SET @advance=(SELECT pm.id FROM payments pm JOIN charges c ON c.id=pm.charge_id
     JOIN billing_periods p ON p.id=c.billing_period_id JOIN fee_types f ON f.id=c.fee_type_id
-    WHERE c.apartment_code_snapshot='A305' AND p.period_month=12 AND f.code='UTILITY_WATER');
-UPDATE payments SET amount=applied_amount+100000, note='Tiền nước tháng 12/2026 và nộp trước 100.000 đồng' WHERE id=@advance;
+    WHERE c.apartment_code_snapshot='A305' AND p.period_month=11 AND f.code='UTILITY_WATER');
+UPDATE payments SET amount=applied_amount+100000, note='Tiền nước tháng 11/2026 và nộp trước 100.000 đồng' WHERE id=@advance;
 INSERT INTO payment_corrections(payment_id,kind,cash_delta,allocation_delta,effective_date,reason,recorded_by,recorded_at,idempotency_key)
 VALUES (@advance,'REFUND',-50000,0,'2026-12-14','Hoàn một phần tiền nộp trước tại quầy theo đề nghị của hộ A305',
         @cashier,'2026-12-14 10:15:00','HT-261214-A305');
@@ -61,16 +59,6 @@ SELECT pm.charge_id,d.user_id,pm.payer_name,DATE(pm.paid_at),pm.amount,pm.refere
        DATE_SUB(pm.paid_at,INTERVAL 12 MINUTE),pm.paid_at,@cashier,pm.id
 FROM payments pm JOIN charges c ON c.id=pm.charge_id JOIN demo_actor d ON d.apartment_id=c.apartment_id AND d.display_name=pm.payer_name
 WHERE pm.method='BANK_TRANSFER';
-INSERT INTO transfer_submissions(charge_id,submitted_by,payer_name,transferred_on,amount,reference,status,submitted_at)
-SELECT c.id,d.user_id,d.display_name,'2026-12-23',c.amount,CONCAT('FT26357-',d.code,'-8462'),'PENDING','2026-12-23 18:42:00'
-FROM charges c JOIN demo_actor d ON d.apartment_id=c.apartment_id AND d.member_no=1
-JOIN billing_periods p ON p.id=c.billing_period_id JOIN fee_types f ON f.id=c.fee_type_id
-WHERE p.period_month=12 AND f.code='UTILITY_ELECTRICITY' AND d.code IN ('A101','A613','C512');
-INSERT INTO transfer_submissions(charge_id,submitted_by,payer_name,transferred_on,amount,reference,status,submitted_at,reviewed_at,reviewed_by,review_note)
-SELECT c.id,d.user_id,d.display_name,'2026-12-16',c.amount,'FT26350-31862','REJECTED','2026-12-16 14:00:00','2026-12-16 16:25:00',
-       @cashier,'Mã giao dịch thuộc khoản thanh toán khác. Vui lòng đối chiếu lại biên nhận ngân hàng.'
-FROM charges c JOIN demo_actor d ON d.apartment_id=c.apartment_id JOIN billing_periods p ON p.id=c.billing_period_id
-JOIN fee_types f ON f.id=c.fee_type_id WHERE d.username='nguyen.minh.an' AND p.period_month=12 AND f.code='UTILITY_ELECTRICITY';
 
 INSERT INTO contribution_campaigns(fee_type_id,start_date,end_date,created_by,created_at)
 SELECT id,'2026-09-01','2026-12-31',@admin_id,'2026-08-28 09:00:00' FROM fee_types WHERE code='COMMUNITY_FUND';
@@ -211,7 +199,7 @@ SELECT p.id,a.id,a.code,'DEBT_REMINDER',DATE_ADD(p.due_date,INTERVAL 5 DAY),DATE
               ' đ của kỳ ',DATE_FORMAT(p.issue_date,'%m/%Y'),'. Vui lòng kiểm tra bảng kê.'),
        SUM(c.amount-COALESCE(pm.applied_amount,0)),NULL,TIMESTAMP(DATE_ADD(p.due_date,INTERVAL 5 DAY),'09:00:00')
 FROM charges c JOIN apartments a ON a.id=c.apartment_id JOIN billing_periods p ON p.id=c.billing_period_id
-LEFT JOIN payments pm ON pm.charge_id=c.id WHERE p.period_month IN (11,12)
+LEFT JOIN payments pm ON pm.charge_id=c.id WHERE p.period_month=11
 GROUP BY p.id,a.id HAVING SUM(c.amount-COALESCE(pm.applied_amount,0))>0;
 INSERT INTO reminder_schedule(id,enabled,interval_days,last_run) VALUES (1,FALSE,7,'2026-12-20');
 INSERT INTO emergency_notices(message,sent_by,sender_name,sent_at)
