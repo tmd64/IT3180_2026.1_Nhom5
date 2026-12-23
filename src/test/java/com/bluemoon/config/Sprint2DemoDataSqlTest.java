@@ -23,7 +23,7 @@ class Sprint2DemoDataSqlTest {
                 .forEach(row -> assertTrue(sql.contains(row), "Thiếu cấu hình khoản thu Sprint 2: " + row));
         assertTrue(sql.contains("'51H-22233'"), "Biển số mẫu chưa đúng dạng chuẩn hóa");
         assertFalse(sql.contains("'51H-222.33'"), "Không seed biển số chưa được chuẩn hóa");
-        assertTrue(sql.contains("SELECT 2026, 12, a.id, x.utility_type"), "Hóa đơn tiện ích mẫu phải thuộc kỳ 12/2026");
+        assertFalse(sql.contains("SELECT 2026, 12, a.id, x.utility_type"), "Không seed sẵn dữ liệu kỳ thu 12/2026");
         assertTrue(sql.contains("SELECT 2026, 11, '2026-11-01', '2026-11-15'"), "Thiếu kỳ thu mẫu đã phát hành 11/2026");
     }
 }

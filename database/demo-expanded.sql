@@ -68,7 +68,7 @@ SELECT a.id,v.kind,v.plate,@admin_id,DATE_ADD(a.move_in_date, INTERVAL 7 DAY),DA
 FROM demo_vehicle v JOIN apartments a ON a.code=v.code;
 
 -- Ba kỳ có đủ hóa đơn, phí theo diện tích và số ngày gửi xe. Giữ các phiếu đã có của tháng 11.
--- Tháng 12 chưa phát hành, chỉ có hóa đơn tiện ích chờ lập kỳ để thực hành tạo và xóa kỳ thu.
+-- Tháng 12 để trống để thực hành tạo và xóa kỳ thu.
 UPDATE fee_types SET created_at='2025-12-15 08:30:00';
 UPDATE fee_rates SET created_at='2025-12-15 09:00:00';
 UPDATE billing_periods SET created_at=TIMESTAMP(issue_date,'08:00:00');
@@ -87,7 +87,7 @@ SELECT 2026,p.period_month,a.id,s.kind,
        DATE_SUB(p.issue_date,INTERVAL 1 DAY),DATE_SUB(p.issue_date,INTERVAL 1 DAY)
 FROM apartments a JOIN (SELECT apartment_id,COUNT(*) members FROM residents GROUP BY apartment_id) h ON h.apartment_id=a.id
 CROSS JOIN (SELECT 9 period_month,'2026-09-01' issue_date UNION ALL SELECT 10,'2026-10-01'
-    UNION ALL SELECT 11,'2026-11-01' UNION ALL SELECT 12,'2026-12-01') p
+    UNION ALL SELECT 11,'2026-11-01') p
 CROSS JOIN (SELECT 'ELECTRICITY' kind,'EVN Hà Nội' provider,'EVN' prefix
     UNION ALL SELECT 'WATER','Nước sạch Hà Nội','WATER' UNION ALL SELECT 'INTERNET','VNPT','NET') s
 WHERE NOT EXISTS (SELECT 1 FROM utility_bills b WHERE b.apartment_id=a.id AND b.utility_type=s.kind

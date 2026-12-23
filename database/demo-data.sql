@@ -136,7 +136,7 @@ WHERE NOT EXISTS (
 );
 
 -- Keep the published 11/2026 demo at its original service and management amounts.
--- Parking and utility charges are demonstrated by publishing 12/2026 in the app.
+-- Parking charges are demonstrated by publishing 12/2026 in the app.
 INSERT INTO billing_periods (period_year, period_month, issue_date, due_date, created_by)
 SELECT 2026, 11, '2026-11-01', '2026-11-15', id
 FROM app_users WHERE username = 'admin'
@@ -284,25 +284,6 @@ WHERE a.code = 'B809' AND NOT EXISTS (SELECT 1 FROM vehicles v WHERE v.license_p
 INSERT INTO vehicles (apartment_id, vehicle_type, license_plate, active, registered_by, registered_from, stopped_on)
 SELECT a.id, 'MOTORCYCLE', '29C-99988', FALSE, u.id, '2026-10-01', '2026-11-01' FROM apartments a JOIN app_users u ON u.username = 'admin'
 WHERE a.code = 'C1002' AND NOT EXISTS (SELECT 1 FROM vehicles v WHERE v.license_plate = '29C-99988');
-
--- Utility bills for 12/2026 become EXTERNAL_BILL charges only when that period is issued.
-INSERT INTO utility_bills
-    (period_year, period_month, apartment_id, utility_type, amount, provider, reference, recorded_by)
-SELECT 2026, 12, a.id, x.utility_type, x.amount, x.provider, x.reference, u.id
-FROM apartments a JOIN app_users u ON u.username = 'le.thu.ngan'
-JOIN (SELECT 'A101' AS code, 'ELECTRICITY' AS utility_type, 356000 AS amount, 'EVN Hanoi' AS provider, 'EVN-2612-A101' AS reference
-      UNION ALL SELECT 'A101', 'WATER', 182000, 'BlueMoon Water', 'WATER-2612-A101'
-      UNION ALL SELECT 'A204', 'ELECTRICITY', 428000, 'EVN Hanoi', 'EVN-2612-A204'
-      UNION ALL SELECT 'A204', 'INTERNET', 220000, 'VNPT', 'NET-2612-A204'
-      UNION ALL SELECT 'A612', 'WATER', 315000, 'BlueMoon Water', 'WATER-2612-A612'
-      UNION ALL SELECT 'B809', 'ELECTRICITY', 690000, 'EVN Hanoi', 'EVN-2612-B809'
-      UNION ALL SELECT 'B809', 'INTERNET', 260000, 'FPT Telecom', 'NET-2612-B809'
-      UNION ALL SELECT 'C1002', 'WATER', 146000, 'BlueMoon Water', 'WATER-2612-C1002') x ON x.code = a.code
-WHERE NOT EXISTS (SELECT 1 FROM billing_periods p WHERE p.period_year = 2026 AND p.period_month = 12)
-  AND NOT EXISTS (
-    SELECT 1 FROM utility_bills b
-    WHERE b.period_year = 2026 AND b.period_month = 12 AND b.apartment_id = a.id AND b.utility_type = x.utility_type
-);
 
 -- Residence changes show permanent, temporary residence and temporary absence.
 INSERT INTO residence_changes (resident_id, status, start_date, end_date, reason, recorded_by)

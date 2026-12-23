@@ -126,7 +126,7 @@ Các danh sách có **25 dòng mỗi trang**. Trong **Nhân khẩu**, Ban quản
 | Tra cứu nhân khẩu | Căn A613 có bốn người. Căn A204 có một lần tạm vắng trong tháng 11. |
 | Phí gửi xe | Căn C1002 có hai xe máy trong tháng 10. Một xe ngừng từ 01/11, phí xe máy giảm từ 140.000 đ xuống 70.000 đ. |
 | Thu nợ và đối soát | A101 còn 380.000 đ phí dịch vụ kỳ 11. Có thể thu 150.000 đ tiền mặt rồi đối chiếu 230.000 đ còn lại bằng sao kê CSV giả lập. |
-| Xem báo cáo | Ba kỳ từ tháng 9 đến tháng 11/2026 đã có thu chi. Kỳ 9 và 10 đã chốt. Tháng 12 chưa phát hành, đã có đủ hóa đơn điện, nước và Internet để thực hành tạo kỳ rồi xóa kỳ. Hộ A305 còn 50.000 đ nộp trước sau khi nhận tiền hoàn tháng 12. |
+| Xem báo cáo | Ba kỳ từ tháng 9 đến tháng 11/2026 đã có thu chi. Kỳ 9 và 10 đã chốt. Tháng 12 chưa có kỳ thu và hóa đơn tiện ích, có thể thực hành tạo rồi xóa kỳ. Hộ A305 còn 50.000 đ nộp trước sau khi nhận tiền hoàn tháng 12. |
 | Cộng đồng | Mở hai tài khoản A110 để xem danh sách thành viên, cùng kết quả biểu quyết và lịch sử đăng ký khách riêng của mỗi người. |
 
 Các hồ sơ bổ sung dùng tên và thông tin liên hệ hư cấu. Chỉ sử dụng trong môi trường demo cục bộ. Khi kết thúc, dừng ứng dụng rồi chạy `docker compose -f compose.demo.yaml stop`. Những thay đổi trong buổi demo được giữ cho lần mở sau. Đóng cửa sổ PowerShell để trở về cấu hình mặc định trong phiên mới.

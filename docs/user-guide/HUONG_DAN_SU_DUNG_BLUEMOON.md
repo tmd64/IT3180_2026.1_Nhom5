@@ -96,8 +96,8 @@ Tra mật khẩu ban đầu theo đúng vai trò tại [Tài khoản mẫu trong
 | Cư trú | 12 căn đang sử dụng, 1 căn trống, 41 nhân khẩu và 22 hồ sơ xe |
 | Tài khoản | 28 tài khoản cư dân, 1 tài khoản ban quản trị và 1 tài khoản kế toán |
 | Nghiệp vụ | 31 yêu cầu, 15 khoản đóng góp và 18 khoản chi |
-| Thu phí | Ba kỳ từ tháng 9 đến tháng 11/2026. Kỳ tháng 9 và tháng 10 đã chốt. Tháng 12 chưa phát hành |
-| Thực hành | Tạo kỳ tháng 12/2026 từ 36 hóa đơn tiện ích có sẵn, rồi thử xóa kỳ khi chưa phát sinh giao dịch |
+| Thu phí | Ba kỳ từ tháng 9 đến tháng 11/2026. Kỳ tháng 9 và tháng 10 đã chốt. Tháng 12 chưa có kỳ thu hay hóa đơn tiện ích |
+| Thực hành | Tạo kỳ tháng 12/2026, rồi thử xóa kỳ khi chưa phát sinh giao dịch |
 
 Các lần thực hành làm thay đổi những con số này. Mở lại `start.cmd` giữ dữ liệu và mật khẩu đã lưu. Trước khi làm bài mẫu, xem kỳ đã phát hành chưa và ghi lại số nợ đang hiển thị. Chỉ dùng bộ dữ liệu thực hành khi muốn thử hủy phiếu, bàn giao, gửi hàng loạt hoặc chốt sổ.
 
