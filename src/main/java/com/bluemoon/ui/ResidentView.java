@@ -286,6 +286,7 @@ final class ResidentView extends VBox {
         addRow(form, 5, "Quan hệ với chủ hộ", relationship);
         addRow(form, 6, "Ngày chuyển đến", moveIn);
         var updateContact = new CheckBox("Cập nhật tên người liên hệ của căn hộ theo chủ hộ này");
+        updateContact.disableProperty().bind(relationship.valueProperty().isNotEqualTo(HouseholdRelationship.HEAD));
         form.add(updateContact, 1, 7);
         dialog.getDialogPane().setContent(form);
         dialog.getDialogPane().setMinWidth(540);
@@ -353,6 +354,7 @@ final class ResidentView extends VBox {
             form.add(Ui.label("Người cuối cùng chuyển đi sẽ khóa các tài khoản cư dân của căn hộ.", "muted"), 0, 1, 2, 1);
         }
         var successor = new ComboBox<Resident>();
+        var updateContact = new CheckBox("Cập nhật tên người liên hệ theo chủ hộ mới");
         boolean needsSuccessor = resident.relationship() == HouseholdRelationship.HEAD && household.size() > 1;
         if (needsSuccessor) {
             successor.getItems().setAll(household.stream().filter(member -> !member.id().equals(resident.id())).toList());
@@ -365,6 +367,7 @@ final class ResidentView extends VBox {
             });
             successor.getStyleClass().add("bm-input");
             addRow(form, 1, "Chủ hộ mới", successor);
+            form.add(updateContact, 1, 2);
             dialog.getDialogPane().lookupButton(save).disableProperty().bind(successor.valueProperty().isNull());
         }
         dialog.getDialogPane().setContent(form);
@@ -372,9 +375,10 @@ final class ResidentView extends VBox {
             event.consume();
             LocalDate date = moveOut.getValue();
             Resident replacement = successor.getValue();
+            boolean syncContact = updateContact.isSelected();
             Ui.submitInBackground(dialog, save, "Đang ghi nhận…", () -> {
                 services.residents().recordDeparture(user, selected.apartment().id(), resident.id(), date,
-                        replacement == null ? null : replacement.id());
+                        replacement == null ? null : replacement.id(), syncContact);
                 return null;
             }, ignored -> {}, failure -> Ui.error("Không ghi nhận được ngày chuyển đi", failure));
         });
@@ -440,7 +444,7 @@ final class ResidentView extends VBox {
         Label summary = Ui.label("Mã hộ " + apartment.householdCode() + " · Tầng " + floorName(apartment)
                 + " · " + apartment.areaM2().stripTrailingZeros().toPlainString() + " m² · "
                 + occupancyName(apartment.occupancyStatus()), "muted");
-        Label phone = Ui.label("Liên hệ " + apartment.contactPhone() + " · Nhận nhà " + Ui.date(apartment.moveInDate()), "muted");
+        Label phone = Ui.label("Người liên hệ: " + apartment.householdName() + " · " + apartment.contactPhone() + " · Nhận nhà " + Ui.date(apartment.moveInDate()), "muted");
         Label debt = Ui.label(details.period() == null ? "Chưa có kỳ thu"
                 : "Công nợ kỳ " + details.period().label() + ": " + Ui.money(details.balance()), "section-title");
         VBox content = new VBox(12, title, summary, phone, members.inDialog(210), debt);

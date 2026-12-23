@@ -95,7 +95,8 @@ final class RecordPages {
         app.page(RESIDENTS, "Nhân khẩu", this::residents, ADMIN, ACCOUNTANT, RESIDENT);
         app.action(RESIDENTS + "/save", RESIDENTS, this::saveResident, ADMIN);
         app.action(RESIDENTS + "/depart", RESIDENTS, v -> residents.recordDeparture(v.user(),
-                v.id("apartmentId"), v.id("id"), date(v, "moveOutDate"), v.optionalId("replacementHeadId")), ADMIN);
+                v.id("apartmentId"), v.id("id"), date(v, "moveOutDate"), v.optionalId("replacementHeadId"),
+                v.checked("updateContact")), ADMIN);
 
         app.page(RESIDENCE, "Biến động cư trú", this::residence, ADMIN, ACCOUNTANT);
         app.action(RESIDENCE + "/record", RESIDENCE, v -> residence.record(v.user(), v.id("residentId"),
@@ -169,7 +170,7 @@ final class RecordPages {
                     if (admin) cells.add(recordLink(APARTMENTS, "edit", a.id(), "Sửa"));
                     return cells;
                 }).toList();
-        return editor + section("Danh sách căn hộ", search(v, APARTMENTS, "Mã căn hộ, vị trí, mã hộ, chủ hộ hoặc điện thoại", filter)
+        return editor + section("Danh sách căn hộ", search(v, APARTMENTS, "Mã căn hộ, vị trí, mã hộ, người liên hệ hoặc điện thoại", filter)
                 + (visible.isEmpty() ? "" : details("Sơ đồ theo tầng", plan.toString()))
                 + table("Danh sách căn hộ", headers, rows));
     }
@@ -261,7 +262,8 @@ final class RecordPages {
         }
         return section("Hồ sơ căn hộ " + a.code() + " · " + head,
                 facts("Mã hộ", a.householdCode(), "Tầng", floor(a), "Diện tích (m²)", a.areaM2(),
-                        "Tình trạng", OCCUPANCY.get(a.occupancyStatus()), "Liên hệ", a.contactPhone(), "Nhận nhà", a.moveInDate())
+                        "Tình trạng", OCCUPANCY.get(a.occupancyStatus()), "Người liên hệ", a.householdName(),
+                        "Điện thoại", a.contactPhone(), "Nhận nhà", a.moveInDate())
                 + table("Nhân khẩu trong căn hộ", List.of("Họ tên", "Giới tính", "Ngày sinh", "Quan hệ", "CCCD / CMND", "Chuyển đến"),
                         members.stream().map(r -> row(r.fullName(), GENDERS.get(r.gender()), r.dateOfBirth(),
                                 RELATIONSHIPS.get(r.relationship()), r.nationalId(), r.moveInDate())).toList())
@@ -316,7 +318,8 @@ final class RecordPages {
             successor = "<p>Người cuối cùng chuyển đi sẽ khóa các tài khoản cư dân của căn hộ.</p>";
         } else if (resident.relationship() == HouseholdRelationship.HEAD) {
             successor = select("replacementHeadId", "Chủ hộ mới", null,
-                    optionMap(members, Resident::id, member -> member.fullName() + " · " + member.dateOfBirth()), true);
+                    optionMap(members, Resident::id, member -> member.fullName() + " · " + member.dateOfBirth()), true)
+                    + check("updateContact", "Cập nhật tên người liên hệ theo chủ hộ mới", false);
         }
         return section("Ghi nhận chuyển đi", facts("Nhân khẩu", resident.fullName(), "Căn hộ", entry.apartment().code())
                 + v.form(RESIDENTS + "/depart", "Xác nhận chuyển đi", hidden("id", resident.id())
@@ -370,7 +373,7 @@ final class RecordPages {
                                     + "<p>Ngày ngừng không tính phí. Các kỳ đã phát hành giữ nguyên.</p>")) : "");
                     return cells;
                 }).toList();
-        return editor + section("Danh sách phương tiện", search(v, VEHICLES, "Biển số, căn hộ hoặc chủ hộ", "")
+        return editor + section("Danh sách phương tiện", search(v, VEHICLES, "Biển số, căn hộ hoặc người liên hệ", "")
                 + "<p>Phí xe tính theo số ngày đăng ký trong tháng, từ ngày bắt đầu đến hết ngày trước khi ngừng.</p>"
                 + table("Danh sách phương tiện", List.of("Căn hộ", "Người liên hệ", "Loại phương tiện", "Biển số", "Ngày bắt đầu", "Trạng thái", "Thao tác"), rows));
     }

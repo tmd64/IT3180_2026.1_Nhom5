@@ -36,6 +36,14 @@ class CsvExporterTest {
     }
 
     @Test
+    void creditCsvHasNoPeriodColumn() throws IOException {
+        var file = temporaryDirectory.resolve("credits.csv");
+        DebtView.writeCredits(file, List.of(new com.bluemoon.model.Domain.ApartmentCredit(
+                "A101", "QA", 1, new BigDecimal("150000"))));
+        assertEquals(List.of("\"A101\",\"QA\",\"1\",\"150000\""), Files.readAllLines(file).subList(2, 3));
+    }
+
+    @Test
     void writesExcelCsvWithVietnameseTextAndSafeEscaping() throws IOException {
         Path file = temporaryDirectory.resolve("bao-cao.csv");
         CsvExporter.write(file, List.of("Người báo", "Mô tả", "Số tiền"), List.of(

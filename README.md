@@ -296,8 +296,11 @@ Cài Chrome, Edge, Node.js 24 và Docker Compose từ v2.24.4. Giữ cổng `184
 
 ```powershell
 npm.cmd install --prefix .tools/web-qa --no-save playwright@1.65.2
+npm.cmd install --prefix .tools/axe-qa --no-save --ignore-scripts axe-core@4.10.3
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\test-web.ps1
 ```
+
+Khi đã cài axe-core, bộ kiểm thử trên Chrome kiểm tra kích thước vùng bấm ở 13 tổ hợp trang và vai trò, mỗi tổ hợp trên hai độ rộng 1366 px và 390 px.
 
 Script tự khởi động các dịch vụ kiểm thử và dùng MySQL tạm trong RAM. Ảnh web và cây trợ năng nằm trong `target/web-review`.
 

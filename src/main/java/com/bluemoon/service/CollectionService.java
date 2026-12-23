@@ -210,20 +210,29 @@ public final class CollectionService {
     }
 
     public AppRepository.Page<PaymentRecord> paymentPage(AppUser user, String search, boolean todayOnly,
-                                                          int index, int size) throws SQLException {
-        AccessRules.requireSignedIn(user);
-        Long apartmentId = user.role() == Role.RESIDENT ? user.apartmentId() : null;
-        if (user.role() == Role.RESIDENT && apartmentId == null) return new AppRepository.Page<>(List.of(), 0);
-        LocalDate paidOn = todayOnly ? LocalDate.now(VIETNAM) : null;
-        return repository.paymentPage(search, apartmentId, paidOn, new AppRepository.PageRequest(index, size), false);
+                                                          int index, int size, List<AppRepository.PaymentOrder> sort) throws SQLException {
+        return paymentRows(user, search, todayOnly, new AppRepository.PageRequest(index, size), sort);
     }
 
     public List<PaymentRecord> exportPayments(AppUser user, String search, boolean todayOnly) throws SQLException {
+        return paymentRows(user, search, todayOnly, null, List.of()).rows();
+    }
+
+    private AppRepository.Page<PaymentRecord> paymentRows(AppUser user, String search, boolean todayOnly,
+                                                          AppRepository.PageRequest page, List<AppRepository.PaymentOrder> sort) throws SQLException {
         AccessRules.requireSignedIn(user);
         Long apartmentId = user.role() == Role.RESIDENT ? user.apartmentId() : null;
-        if (user.role() == Role.RESIDENT && apartmentId == null) return List.of();
-        LocalDate paidOn = todayOnly ? LocalDate.now(VIETNAM) : null;
-        return repository.paymentPage(search, apartmentId, paidOn, null, true).rows();
+        if (user.role() == Role.RESIDENT && apartmentId == null) return new AppRepository.Page<>(List.of(), 0);
+        return repository.paymentPage(search, apartmentId, todayOnly ? LocalDate.now(VIETNAM) : null, page, sort);
+    }
+
+    public List<PaymentRecord> receipts(AppUser user, List<Long> ids) throws SQLException {
+        AccessRules.requireSignedIn(user);
+        Long apartmentId = user.role() == Role.RESIDENT ? user.apartmentId() : null;
+        if (user.role() == Role.RESIDENT && apartmentId == null) throw new SecurityException();
+        var rows = repository.receipts(apartmentId, ids);
+        if (rows.size() != ids.size()) throw new SecurityException();
+        return rows;
     }
 
     public List<PaymentApplication> paymentsForCharge(AppUser user, long chargeId) throws SQLException {

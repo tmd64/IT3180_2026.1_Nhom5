@@ -160,8 +160,23 @@ class MySqlWebFinanceTest {
                         assertTrue(resident.get("/contributions").contains("80 đ"));
                     });
             verifyNoticePagination(db, staff);
-            verifyPaymentHistory(db, staff, Long.parseLong(charge));
+            assertAll(() -> verifyPaymentHistory(db, staff, Long.parseLong(charge)),
+                    () -> verifyUtilityPages(db, staff));
         }
+    }
+
+    private void verifyUtilityPages(Database db, Browser staff) throws Exception {
+        try (var connection = db.openConnection(); var sql = connection.createStatement()) {
+            sql.executeUpdate("""
+                    INSERT INTO utility_bills(period_year, period_month, apartment_id, utility_type, amount, provider, recorded_by)
+                    SELECT 2098, 1, id, 'WATER', 150, CONCAT('Water-', code), 1 FROM apartments ORDER BY code LIMIT 26
+                    """);
+        }
+        String first = staff.get("/utilities");
+        assertTrue(first.contains("Trang 1/2, 26 kết quả"));
+        assertFalse(first.contains("Water-A126"));
+        assertTrue(staff.get("/utilities?page=2").contains("Water-A126"));
+        assertEquals(28, staff.get("/utilities?format=csv").lines().count());
     }
 
     private void verifyPaymentHistory(Database db, Browser staff, long chargeId) throws Exception {
@@ -177,6 +192,10 @@ class MySqlWebFinanceTest {
             }
             insert.executeBatch();
         }
+        var ordered = new AppRepository(db).paymentPage("PAGE-QA-", null, null, new AppRepository.PageRequest(1, 25),
+                List.of(new AppRepository.PaymentOrder(AppRepository.PaymentColumn.REFERENCE, false)));
+        assertEquals(30, ordered.total());
+        assertEquals("PAGE-QA-26", ordered.rows().getFirst().reference());
         String first = staff.get("/payments?q=PAGE-QA-");
         assertTrue(first.contains("Trang 1/2, 30 kết quả"));
         assertFalse(first.contains("aria-label=\"Lịch sử phiếu thu\" data-paginate"));
@@ -188,6 +207,9 @@ class MySqlWebFinanceTest {
         assertTrue(second.contains("PAGE-QA-01"));
         String csv = staff.get("/payments?format=csv&q=PAGE-QA-");
         assertEquals(32, csv.lines().count());
+        String print = staff.get("/payments?format=print&q=PAGE-QA-&page=2");
+        assertTrue(print.contains("PAGE-QA-01") && print.contains("PAGE-QA-30"));
+        assertFalse(print.contains("TEST-PAY"));
         assertTrue(csv.contains("PAGE-QA-01") && csv.contains("PAGE-QA-30"));
     }
 
@@ -619,6 +641,15 @@ class MySqlWebFinanceTest {
         var members = repo.listResidents(apartment.id());
         assertEquals(2, members.size());
         assertEquals(1, members.stream().filter(r -> r.relationship() == com.bluemoon.model.Domain.HouseholdRelationship.HEAD).count());
+        var oldHead = members.stream().filter(r -> r.fullName().equals("Chủ hộ QA")).findFirst().orElseThrow();
+        var successor = members.stream().filter(r -> r.fullName().equals("Con QA")).findFirst().orElseThrow();
+        assertEquals("QA", repo.listApartments().stream().filter(a -> a.id().equals(apartment.id())).findFirst().orElseThrow().householdName());
+        assertTrue(admin.get("/residents?q=P0508&depart=" + oldHead.id()).contains("updateContact"));
+        admin.save("/residents/depart", Map.of("id", oldHead.id().toString(), "apartmentId", apartment.id().toString(),
+                "moveOutDate", "2025-01-01", "replacementHeadId", successor.id().toString(), "updateContact", "on"));
+        assertEquals(successor.fullName(), repo.listApartments().stream()
+                .filter(a -> a.id().equals(apartment.id())).findFirst().orElseThrow().householdName());
+        assertTrue(repo.listCharges(november.id(), "P0508").stream().allMatch(row -> row.householdName().equals("QA")));
         var next = Map.of("period", "2027-01", "issueDate", "2027-01-01", "dueDate", "2027-01-31");
         assertEquals(403, admin.post("/billing/issue", next));
         assertEquals(403, admin.post("/billing/supplement", Map.of()));

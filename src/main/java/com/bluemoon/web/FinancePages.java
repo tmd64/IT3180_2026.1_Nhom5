@@ -137,7 +137,7 @@ public final class FinancePages {
                                     optionMap(transaction.receipts(), BankTransaction.Receipt::id, BankTransaction.Receipt::toString), true)))
                     + getForm("/bank", "Tìm khoản thu", hidden("transaction", selected)
                             + hidden("page", page + 1) + hidden("pending", pending ? "on" : "off")
-                            + input("q", "Mã BM, căn hộ, chủ hộ, khoản thu hoặc kỳ", "search", v.get("q"), false))
+                            + input("q", "Mã BM, căn hộ, người liên hệ, khoản thu hoặc kỳ", "search", v.get("q"), false))
                     + (charges.isEmpty() ? "<p>Không có khoản thu phù hợp.</p>"
                     : v.form("/bank/match", "Xác nhận ghép khoản thu", hidden("transaction", selected)
                             + select("charge", "Khoản thu", null, charges, true)

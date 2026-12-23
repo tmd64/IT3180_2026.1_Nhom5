@@ -75,12 +75,17 @@ public final class ResidentService {
 
     public void recordDeparture(AppUser user, long apartmentId, long residentId, LocalDate moveOutDate,
                                 Long replacementHeadId) throws SQLException {
+        recordDeparture(user, apartmentId, residentId, moveOutDate, replacementHeadId, false);
+    }
+
+    public void recordDeparture(AppUser user, long apartmentId, long residentId, LocalDate moveOutDate,
+                                Long replacementHeadId, boolean updateContact) throws SQLException {
         AccessRules.requireRole(user, Role.ADMIN);
         if (apartmentId <= 0 || residentId <= 0) throw new IllegalArgumentException("Chọn nhân khẩu cần ghi nhận.");
         if (moveOutDate == null || moveOutDate.isAfter(LocalDate.now(VIETNAM))) {
             throw new IllegalArgumentException("Chọn ngày chuyển đi không muộn hơn hôm nay.");
         }
-        repository.recordResidentDeparture(apartmentId, residentId, moveOutDate, replacementHeadId);
+        repository.recordResidentDeparture(apartmentId, residentId, moveOutDate, replacementHeadId, updateContact);
     }
 
     public void save(AppUser user, Resident resident, boolean replaceHead) throws SQLException {

@@ -118,6 +118,11 @@ class ResidentDirectoryTest {
                 assertEquals(PERMANENT_RESIDENCE,
                         repository.listResidentDirectory(1L, today.plusDays(1)).getFirst().residenceStatus());
 
+                var bornAfterFirstChange = new Resident(1L, 1L, "Nguyễn Văn An", today.minusMonths(6),
+                        Gender.MALE, null, HouseholdRelationship.HEAD, today);
+                assertThrows(IllegalArgumentException.class, () -> directory.save(admin, bornAfterFirstChange, false));
+                assertEquals(LocalDate.of(1990, 1, 1), directory.list(admin, 1).stream()
+                        .filter(person -> person.id() == 1L).findFirst().orElseThrow().dateOfBirth());
                 assertThrows(SecurityException.class, () -> directory.recordDeparture(resident, 1, 1, today, 3L));
                 assertThrows(IllegalArgumentException.class, () -> directory.recordDeparture(admin, 1, 1, today, null));
                 assertThrows(IllegalArgumentException.class, () -> directory.recordDeparture(admin, 1, 1, today, 2L));

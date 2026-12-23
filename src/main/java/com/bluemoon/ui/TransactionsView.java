@@ -1,5 +1,7 @@
 package com.bluemoon.ui;
 
+import com.bluemoon.dao.AppRepository.PaymentColumn;
+import com.bluemoon.dao.AppRepository.PaymentOrder;
 import com.bluemoon.model.Domain.AppUser;
 import com.bluemoon.model.Domain.PaymentMethod;
 import com.bluemoon.model.Domain.PaymentRecord;
@@ -27,7 +29,8 @@ final class TransactionsView extends VBox {
     private final AppServices services;
     private final AppUser user;
     private final javafx.scene.control.TextField search = Ui.textField("Tìm phiếu thu hoặc giao dịch");
-    private final PagedTable<PaymentRecord> table = new PagedTable<>();
+    private final PagedTable<PaymentRecord> table = new PagedTable<>(this::loadPage);
+    private String applied = "";
     private final javafx.scene.control.Button exportCsv = Ui.button("Xuất CSV", false);
     private final BooleanProperty loading = new SimpleBooleanProperty();
     private final Label tableStatus = Ui.label("Chưa có giao dịch phù hợp.", "muted");
@@ -67,6 +70,11 @@ final class TransactionsView extends VBox {
         toolbar.disableProperty().bind(loading);
         getChildren().add(Ui.tableCard(table, toolbar));
         configureTable();
+        table.disableProperty().bind(loading);
+        table.setOnSort(event -> {
+            event.consume();
+            if (!loading.get()) loadPage(0);
+        });
         load();
     }
 
@@ -143,19 +151,34 @@ final class TransactionsView extends VBox {
         table.getColumns().add(Ui.textColumn("Mã giao dịch", 120, 145, payment -> empty(payment.reference())));
         table.getColumns().add(Ui.textColumn("Ghi chú", 130, 190, payment -> empty(payment.note())));
         table.getColumns().add(Ui.textColumn("Người ghi nhận", 130, 160, PaymentRecord::recordedBy));
+        var columns = PaymentColumn.values();
+        for (int i = 0; i < columns.length; i++) table.getColumns().get(i).setUserData(columns[i]);
     }
 
     private void load() {
-        String term = search.getText();
-        loading.set(true);
+        applied = search.getText();
         table.clearRows();
+        loadPage(0);
+    }
+
+    private void loadPage(int index) {
+        if (loading.get()) return;
+        var sort = table.getSortOrder().stream().map(c -> new PaymentOrder((PaymentColumn) c.getUserData(),
+                c.getSortType() == javafx.scene.control.TableColumn.SortType.DESCENDING)).toList();
+        loading.set(true);
+        table.pager.loading(index);
         tableStatus.setText("Đang tải lịch sử thu…");
-        Ui.runInBackground(() -> services.collections().payments(user, term), rows -> {
-            tableStatus.setText("Chưa có giao dịch phù hợp.");
-            table.setRows(rows);
-            exportCsv.setDisable(rows.isEmpty());
+        Ui.runInBackground(() -> services.collections().paymentPage(user, applied, false, index, ResultPager.SIZE, sort), page -> {
             loading.set(false);
+            if (index > 0 && page.rows().isEmpty()) {
+                loadPage(0);
+                return;
+            }
+            tableStatus.setText("Chưa có giao dịch phù hợp.");
+            table.setPage(index, page.total(), page.rows());
+            exportCsv.setDisable(page.total() == 0);
         }, failure -> {
+            table.clearRows();
             tableStatus.setText("Không tải được lịch sử thu. Bấm Tìm kiếm để thử lại.");
             exportCsv.setDisable(true);
             loading.set(false);
@@ -180,8 +203,18 @@ final class TransactionsView extends VBox {
     }
 
     private void exportResults() {
-        if (table.allRows().isEmpty()) return;
-        List<List<String>> rows = table.allRows().stream().map(payment -> List.of(
+        loading.set(true);
+        Ui.runInBackground(() -> services.collections().exportPayments(user, applied, false), payments -> {
+            loading.set(false);
+            if (getScene() != null) saveCsv(payments);
+        }, failure -> {
+            loading.set(false);
+            Ui.error("Không xuất được lịch sử thu", failure);
+        });
+    }
+
+    private void saveCsv(List<PaymentRecord> payments) {
+        List<List<String>> rows = payments.stream().map(payment -> List.of(
                 Ui.date(payment.paidAt().toLocalDate()), payment.apartmentCode(), payment.householdName(),
                 payment.payerName(), payment.feeName(), payment.period(), payment.amount().toPlainString(),
                 payment.appliedAmount().toPlainString(), payment.amount().subtract(payment.appliedAmount()).toPlainString(),

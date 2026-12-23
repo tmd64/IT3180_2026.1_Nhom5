@@ -75,7 +75,7 @@ public final class CommunityRepository {
                     SELECT r.id, a.code, r.subject, r.status, m.stars, m.feedback
                     FROM resident_requests r JOIN apartments a ON a.id = r.apartment_id
                     LEFT JOIN maintenance_ratings m ON m.request_id = r.id
-                    WHERE r.category = 'MAINTENANCE' AND (r.status = 'RESOLVED' OR m.request_id IS NOT NULL)
+                    WHERE ((r.category = 'MAINTENANCE' AND r.status = 'RESOLVED') OR m.request_id IS NOT NULL)
                       AND (? OR (r.apartment_id = ? AND r.created_by = ?))
                     ORDER BY r.updated_at DESC, r.id DESC
                     """)) {

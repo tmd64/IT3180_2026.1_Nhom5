@@ -11,7 +11,7 @@ import javafx.scene.layout.VBox;
 
 import java.util.List;
 
-/** For complete in-memory results. TableView items contain only the current page. */
+/** TableView holds one page. Supply a loader for database-backed lists. */
 final class PagedTable<T> extends TableView<T> {
     final ResultPager pager;
     private final int pageSize;
@@ -25,9 +25,17 @@ final class PagedTable<T> extends TableView<T> {
     }
 
     PagedTable(int pageSize) {
+        this(pageSize, null);
+    }
+
+    PagedTable(java.util.function.IntConsumer load) {
+        this(ResultPager.SIZE, load);
+    }
+
+    private PagedTable(int pageSize, java.util.function.IntConsumer load) {
         Ui.styleTable(this);
         this.pageSize = pageSize;
-        pager = new ResultPager(this::show, pageSize);
+        pager = new ResultPager(load == null ? this::show : load, pageSize);
         pager.show(0, 0);
         pager.disableProperty().bind(disabledProperty());
         // Replace the page before JavaFX snapshots selection indices for its in-place sort.
@@ -56,7 +64,9 @@ final class PagedTable<T> extends TableView<T> {
     }
 
     void clearRows() {
-        setRows(List.of());
+        source = sorted = List.of();
+        selected.clear();
+        setPage(0, 0, List.of());
     }
 
     List<T> allRows() {
@@ -89,18 +99,22 @@ final class PagedTable<T> extends TableView<T> {
 
     private void show(int index) {
         int from = index * pageSize;
+        setPage(index, sorted.size(), sorted.subList(from, Math.min(from + pageSize, sorted.size())));
+    }
+
+    void setPage(int index, long total, List<T> rows) {
         changingPage = true;
         try {
             var model = getSelectionModel();
             if (model != null) model.clearSelection();
-            getItems().setAll(sorted.subList(from, Math.min(from + pageSize, sorted.size())));
+            getItems().setAll(rows);
             if (!selected.isEmpty()) {
                 for (int i = 0; i < getItems().size(); i++) {
                     if (selected.contains(getItems().get(i))) model.select(i);
                 }
             }
             if (!getItems().isEmpty()) scrollTo(0);
-            pager.show(index, sorted.size());
+            pager.show(index, total);
         } finally {
             changingPage = false;
         }

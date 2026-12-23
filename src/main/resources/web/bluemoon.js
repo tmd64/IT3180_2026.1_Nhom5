@@ -236,15 +236,23 @@ function watchNotices(emergency, payment) {
 
 function setupReceiptSelection() {
     const form = document.querySelector('form[data-receipt-selection]');
-    if (!form) return;
     const key = 'bluemoon-receipt-selection';
+    if (!form) {
+        if (location.pathname === '/login') {
+            try { sessionStorage.removeItem(key); } catch { /* Storage may be disabled. */ }
+        }
+        return;
+    }
+    const params = new URLSearchParams(location.search);
+    const filter = JSON.stringify([form.dataset.receiptSelection, params.get('q') || '', params.get('today') || '']);
     let selected = [];
     try {
-        const stored = JSON.parse(sessionStorage.getItem(key) || '[]');
+        const prior = JSON.parse(sessionStorage.getItem(key) || 'null');
+        const stored = prior?.filter === filter ? prior.ids : [];
         if (Array.isArray(stored)) selected = stored.filter(id => /^[1-9][0-9]{0,18}$/.test(String(id))).slice(0, 128).map(String);
     } catch { /* Storage may be disabled. */ }
     const save = () => {
-        try { sessionStorage.setItem(key, JSON.stringify(selected)); } catch { /* Current page only. */ }
+        try { sessionStorage.setItem(key, JSON.stringify({ filter, ids: selected })); } catch { /* Current page only. */ }
     };
     const boxes = () => [...document.querySelectorAll('input.receipt-select[data-receipt-id]')];
     const sync = () => {
@@ -291,6 +299,7 @@ function setupReceiptSelection() {
         }
         try { sessionStorage.removeItem(key); } catch { /* The form already carries the selected IDs. */ }
     });
+    save();
     sync();
 }
 
@@ -345,21 +354,21 @@ document.addEventListener('DOMContentLoaded', () => {
             toggle.setAttribute('aria-label', toggle.textContent);
         };
     }
-    if (location.hash === '#print' && document.querySelector('.invoice')) {
+    if (document.querySelector('[data-print-history]') || (location.hash === '#print' && document.querySelector('.invoice'))) {
         window.addEventListener('load', () => window.print(), { once: true });
     }
     const payment = document.querySelector('form[action="/payments/record"]');
     if (payment) {
         const { amount, expectedBalance, credit, method, reference } = payment.elements;
-    const references = { CASH: reference.defaultValue, BANK_TRANSFER: '' };
-    let selected = method.value;
-    if (selected === 'BANK_TRANSFER' && reference.value === reference.defaultValue) reference.value = '';
-    method.addEventListener('change', () => {
-      references[selected] = reference.value;
-      selected = method.value;
-      reference.value = references[selected] ?? '';
-    });
-    credit.closest('label').hidden = true;
+        const references = { CASH: reference.defaultValue, BANK_TRANSFER: '' };
+        let selected = method.value;
+        if (selected === 'BANK_TRANSFER' && reference.value === reference.defaultValue) reference.value = '';
+        method.addEventListener('change', () => {
+            references[selected] = reference.value;
+            selected = method.value;
+            reference.value = references[selected] ?? '';
+        });
+        credit.closest('label').hidden = true;
         payment.addEventListener('submit', event => {
             if (pending.has(payment)) return;
             amount.value = amount.value.trim().replace(',', '.');

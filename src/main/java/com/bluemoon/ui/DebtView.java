@@ -1,6 +1,7 @@
 package com.bluemoon.ui;
 
 import com.bluemoon.model.Domain.AppUser;
+import com.bluemoon.model.Domain.ApartmentCredit;
 import com.bluemoon.model.Domain.BillingPeriod;
 import com.bluemoon.model.Domain.ChargeStatus;
 import com.bluemoon.model.Domain.HouseholdDebt;
@@ -69,7 +70,9 @@ final class DebtView extends VBox {
         filter.setOnAction(event -> refresh());
         var export = Ui.button("Xuất CSV", false);
         export.disableProperty().bind(Bindings.isEmpty(table.getItems()));
-        export.setOnAction(event -> exportDebts());
+        export.setOnAction(event -> exportDebts(false));
+        var credits = Ui.button("Xuất dư theo căn", false);
+        credits.setOnAction(event -> exportDebts(true));
         table.setPlaceholder(Ui.empty("Không có hộ phù hợp với bộ lọc."));
         summaries.getChildren().addAll(
                 metric("Tổng phải thu", "0 ₫", ""),
@@ -81,7 +84,7 @@ final class DebtView extends VBox {
             int columns = getWidth() < 960 ? 2 : 4;
             return Math.max(0, Math.floor((getWidth() - summaries.getHgap() * (columns - 1)) / columns));
         }, widthProperty()));
-        var toolbar = Ui.toolbar(periodFilter, apartmentFilter, statusFilter, new HBox(12, floorFrom, floorTo), filter, export);
+        var toolbar = Ui.toolbar(periodFilter, apartmentFilter, statusFilter, new HBox(12, floorFrom, floorTo), filter, export, credits);
         toolbar.disableProperty().bind(loading);
         var card = Ui.tableCard(table, toolbar);
         pager.disableProperty().bind(loading);
@@ -173,9 +176,10 @@ final class DebtView extends VBox {
                 : "Không tải được công nợ. Bấm Lọc công nợ để thử lại."));
     }
 
-    private void exportDebts() {
-        if (loading.get() || getScene() == null) return;
-        var target = MonthlyReportExporter.chooseTarget(getScene().getWindow(), "Xuất công nợ", "cong-no.csv",
+    private void exportDebts(boolean credits) {
+        if (loading.get() || applied == null || getScene() == null) return;
+        var target = MonthlyReportExporter.chooseTarget(getScene().getWindow(),
+                credits ? "Xuất dư nộp trước theo căn" : "Xuất công nợ", credits ? "du-nop-truoc-theo-can.csv" : "cong-no.csv",
                 "Tệp CSV (*.csv)", "*.csv");
         if (target == null) return;
         var filter = applied;
@@ -183,7 +187,8 @@ final class DebtView extends VBox {
         loading.set(true);
         footer.setText("Đang xuất công nợ trên tất cả các trang…");
         Ui.runInBackground(() -> {
-            writeDebts(target, services.collections().exportDebts(user, filter));
+            if (credits) writeCredits(target, services.collections().apartmentCredits(user, filter));
+            else writeDebts(target, services.collections().exportDebts(user, filter));
             return target;
         }, saved -> {
             footer.setText(summary);
@@ -194,6 +199,13 @@ final class DebtView extends VBox {
             loading.set(false);
             if (getScene() != null) Ui.error("Không xuất được công nợ", failure);
         });
+    }
+
+    static void writeCredits(Path target, List<ApartmentCredit> rows) throws IOException {
+        MonthlyReportExporter.replaceFile(target, temporary -> CsvExporter.write(temporary,
+                List.of("Căn hộ", "Người liên hệ", "Tầng", "Dư nộp trước hiện tại (đ)"),
+                rows.stream().map(row -> List.of(row.apartmentCode(), row.householdName(),
+                        Integer.toString(row.floor()), row.creditBalance().toPlainString())).toList()));
     }
 
     static void writeDebts(Path target, List<HouseholdDebt> rows) throws IOException {
@@ -225,7 +237,8 @@ final class DebtView extends VBox {
         boolean allPeriods = applied.periodId() == null;
         setMetric(3, allPeriods ? "Dòng đã đóng đủ" : "Hộ đã hoàn tất", summary.complete() + "/" + summary.billed(), "");
         footer.setText(summary.outstanding()
-                + (allPeriods ? " dòng còn nợ" : " hộ còn nợ") + " · Tổng công nợ " + Ui.money(balance));
+                + (allPeriods ? " dòng còn nợ" : " hộ còn nợ") + " · Tổng công nợ " + Ui.money(balance)
+                + (allPeriods ? " · Không cộng dư hiện tại của căn theo kỳ." : ""));
     }
 
     private void setMetric(int index, String title, String value, String valueStyle) {

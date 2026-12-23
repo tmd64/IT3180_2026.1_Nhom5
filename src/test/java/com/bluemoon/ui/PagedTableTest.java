@@ -58,6 +58,27 @@ class PagedTableTest {
     }
 
     @Test
+    void databasePagesRestoreSelectionsWithoutHoldingTheWholeList() throws Exception {
+        onFxThread(() -> {
+            var requested = new java.util.concurrent.atomic.AtomicInteger();
+            var table = new PagedTable<Integer>(requested::set);
+            var card = Ui.tableCard(table);
+            var selected = table.enableMultipleSelection();
+            table.setPage(0, 52, ROWS.subList(0, 25));
+            table.getSelectionModel().selectFirst();
+            button(card, "Trang sau").fire();
+            assertEquals(1, requested.get());
+            table.setPage(1, 52, ROWS.subList(25, 50));
+            table.getSelectionModel().selectFirst();
+            table.setPage(0, 52, ROWS.subList(0, 25));
+            assertEquals(List.of(1, 26), selected);
+            assertEquals(List.of(1), table.getSelectionModel().getSelectedItems());
+            table.clearRows();
+            assertTrue(selected.isEmpty());
+        });
+    }
+
+    @Test
     void keepsSelectionsAcrossPagesAndClearsThemOnReload() throws Exception {
         onFxThread(() -> {
             var table = new PagedTable<Integer>();

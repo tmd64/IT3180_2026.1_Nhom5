@@ -338,8 +338,9 @@ final class ResidentRequestView extends VBox {
                     subject.getText(), description.getText(), status.getValue(), handlingNote.getText(),
                     current == null ? 0 : current.revision());
             error.setText("");
+            String reason = reopenReason.getText();
             Ui.submitInBackground(dialog, save, "Đang lưu yêu cầu…", () -> {
-                services.residentRequests().save(user, input, reopenReason.getText());
+                services.residentRequests().save(user, input, reason);
                 return null;
             }, ignored -> {}, failure -> {
                 if (failure instanceof IllegalArgumentException) error.setText(failure.getMessage());

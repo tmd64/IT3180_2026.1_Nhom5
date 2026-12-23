@@ -23,6 +23,17 @@ public final class UtilityService {
         return repository.listUtilityBills();
     }
 
+    public AppRepository.Page<UtilityBill> page(AppUser user, int index, int size) throws SQLException {
+        AccessRules.requireRole(user, Role.ACCOUNTANT);
+        return repository.utilityPage(new AppRepository.PageRequest(index, size), null);
+    }
+
+    public UtilityBill editable(AppUser user, long id) throws SQLException {
+        AccessRules.requireRole(user, Role.ACCOUNTANT);
+        return repository.utilityPage(null, id).rows().stream().filter(b -> !b.issued()).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy hóa đơn chưa phát hành."));
+    }
+
     public void save(AppUser user, UtilityBillInput bill) throws SQLException {
         AccessRules.requireRole(user, Role.ACCOUNTANT);
         if (bill == null || bill.year() < 2000 || bill.year() > 2200 || bill.month() < 1 || bill.month() > 12

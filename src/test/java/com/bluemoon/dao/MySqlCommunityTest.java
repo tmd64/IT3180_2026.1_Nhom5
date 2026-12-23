@@ -60,6 +60,9 @@ class MySqlCommunityTest {
             assertEquals(5, reopened.stars());
             assertEquals(com.bluemoon.model.Domain.RequestStatus.IN_PROGRESS, reopened.status());
 
+            sql.executeUpdate("UPDATE resident_requests SET category='OTHER' WHERE id=1");
+            assertEquals(java.util.List.of(reopened), service.ratings(user));
+            assertTrue(service.ratings(family).isEmpty());
             var arrival = LocalDate.now().plusDays(2);
             service.registerGuest(user, "QA guest", arrival, arrival.plusDays(1));
             assertTrue(service.guests(neighbor).isEmpty());

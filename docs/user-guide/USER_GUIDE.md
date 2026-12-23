@@ -30,7 +30,7 @@ Nhập đơn giá với tối đa hai chữ số thập phân, không dùng dấ
 - **Yêu cầu - phản ánh** để xem yêu cầu mới, phân loại, cập nhật trạng thái và ghi chú xử lý.
 - **Biến động cư trú** để ghi nhận thường trú, tạm trú hoặc tạm vắng theo ngày và lưu lịch sử. Ngày bắt đầu và ngày kết thúc đều được tính. Khi các khoảng thời gian chồng nhau, dùng bản ghi có ngày bắt đầu gần nhất. Nếu trùng ngày, dùng lần ghi nhận mới nhất.
 - Trong **Nhân khẩu**, tìm theo căn hộ hoặc họ tên, chọn trạng thái cư trú rồi bấm **Tìm kiếm**. **Chưa ghi nhận** nghĩa là không có biến động nào có hiệu lực hôm nay. Bấm **Xóa lọc** để xem lại toàn bộ danh sách.
-- Trong **Nhân khẩu**, chọn **Chuyển đi** ở dòng cần cập nhật, chọn ngày và xác nhận. Nếu chủ hộ chuyển đi và còn người ở lại, chọn chủ hộ mới. Dùng **Gồm người đã chuyển đi** để xem ngày chuyển đi. Khi một người chuyển sang căn hộ khác, ghi nhận chuyển đi ở căn cũ rồi dùng **Thêm nhân khẩu** ở căn mới. Kiểm tra quyền truy cập căn hộ của tài khoản liên quan trong **Tài khoản & phân quyền**.
+- Trong **Nhân khẩu**, chọn **Chuyển đi** ở dòng cần cập nhật, chọn ngày và xác nhận. Nếu chủ hộ chuyển đi và còn người ở lại, chọn chủ hộ mới. Chọn **Cập nhật tên người liên hệ theo chủ hộ mới** nếu người thay thế cũng là đầu mối liên hệ của căn. Nếu bỏ trống, tên liên hệ giữ nguyên. Dùng **Gồm người đã chuyển đi** để xem ngày chuyển đi. Khi một người chuyển sang căn hộ khác, ghi nhận chuyển đi ở căn cũ rồi dùng **Thêm nhân khẩu** ở căn mới. Kiểm tra quyền truy cập căn hộ của tài khoản liên quan trong **Tài khoản & phân quyền**.
 - Trong **Căn hộ**, chọn tầng để lọc ngay danh sách. Dùng **Tìm kiếm** để kết hợp tầng với mã căn, vị trí, mã hộ hoặc liên hệ. **Xóa lọc** trả về toàn bộ danh sách. Cột **Vị trí** lưu địa chỉ riêng với mã căn. Tài khoản cư dân cùng hộ xem chung phí và công nợ. Phạm vi hồ sơ cá nhân phụ thuộc liên kết giữa tài khoản và nhân khẩu. Khi ngừng sử dụng căn hoặc nhân khẩu cuối cùng chuyển đi, hệ thống khóa tài khoản cư dân liên quan và thu hồi thông tin khôi phục. Kiểm tra lại chủ thể và thông tin khôi phục trước khi mở khóa. Phản ánh được ghi theo tài khoản đăng nhập.
 - **Nhân khẩu** và **Công nợ theo hộ** phân trang. Xuất tệp lấy toàn bộ kết quả theo bộ lọc, không chỉ trang đang xem. Thu hẹp bộ lọc nếu vượt 10.000 dòng. Excel bỏ các căn chưa có nhân khẩu; bảo vệ tệp vì có thông tin định danh.
 - Mặc định Excel dùng mẫu nội bộ. Để dùng mẫu do cơ quan tiếp nhận phê duyệt, đặt `BLUEMOON_ROSTER_TEMPLATE` là đường dẫn XLSX, `BLUEMOON_ROSTER_UNIT` là đơn vị và `BLUEMOON_ROSTER_VERSION` là phiên bản trước khi mở app. Dùng một trang tính, không macro, công thức hoặc liên kết ngoài. Tiêu đề có thể chứa `{{unit}}`, `{{version}}`, `{{date}}`. Dành đúng một dòng văn bản làm mẫu; mỗi ô dữ liệu chứa một trường: `{{name}}` (bắt buộc), `{{number}}`, `{{apartment}}`, `{{location}}`, `{{household}}`, `{{birth}}`, `{{gender}}`, `{{id}}`, `{{relationship}}`, `{{arrival}}`, `{{status}}`, `{{departure}}`. Lưu sang tệp mới và đối chiếu với mẫu gốc trước khi nộp.
@@ -71,7 +71,7 @@ Trong **Kỳ thu**, kế toán kiểm tra các khoản nợ, sao kê và giao d�
 3. Kiểm tra lại rồi lưu. Nếu số tiền lớn hơn dư nợ, kiểm tra phần chênh trước khi xác nhận. Trên desktop, chọn **Lưu và ghi số dư**. Màn hình thu nợ hiển thị số tiền nộp trước và mã căn. Ví dụ, khoản còn nợ 525.000 đồng và hộ nộp 600.000 đồng thì khoản đó được thanh toán đủ, 75.000 đồng còn lại được giữ cho kỳ sau của hộ.
 4. Mở **Lịch sử thu** để đối chiếu phiếu đã ghi và xuất CSV. Chọn một phiếu rồi bấm **Xuất PDF biên lai**. Để in nhiều phiếu trong cùng một lệnh, giữ Ctrl hoặc Shift khi chọn rồi bấm **In biên lai đã chọn**.
 
-Khi ghi nhận chuyển khoản trực tiếp, nhập mã giao dịch ngân hàng để tránh ghi trùng. Với giao dịch do cư dân gửi, mở **Đối chiếu chuyển khoản** và so mã, ngày, người chuyển và số tiền với sao kê. Chọn **Đã đối chiếu và xác nhận** để ghi phiếu thu, hoặc **Từ chối** và nhập lý do để cư dân có thể sửa và gửi lại.
+Khi ghi nhận chuyển khoản trực tiếp, nhập mã giao dịch ngân hàng. Mã tự sinh `BM-...` chỉ dùng cho tiền mặt. Với giao dịch do cư dân gửi, mở **Đối chiếu chuyển khoản** và so mã, ngày, người chuyển và số tiền với sao kê. Kiểm tra dư nợ, số cấn trừ và tiền nộp trước. Nếu dư nợ vừa thay đổi, tải lại và kiểm tra số mới. Chọn **Đã đối chiếu và xác nhận** để ghi phiếu thu, hoặc **Từ chối** và nhập lý do để cư dân có thể sửa và gửi lại.
 
 ### Hoàn tiền, hủy và điều chỉnh phiếu thu
 
@@ -85,7 +85,7 @@ BlueMoon giữ phiếu gốc và lưu ngày, lý do, tài khoản ghi sổ cùng
 
 ### Nhập và đối chiếu sao kê
 
-**Nếu đã xác nhận chuyển khoản của cư dân**, mở **Lịch sử thu** và ghi lại số phiếu trước khi nhập sao kê. Sau khi ghép, kiểm tra dòng sao kê trỏ đến đúng phiếu đó và công nợ chỉ giảm một lần.
+**Nếu đã xác nhận chuyển khoản của cư dân**, mở **Lịch sử thu** và ghi lại số phiếu trước khi nhập sao kê. Sau khi ghép, kiểm tra dòng sao kê trỏ đến đúng phiếu đó và công nợ chỉ giảm một lần. Với dòng cùng khoản thu, ngày và số tiền nhưng khác mã, kiểm tra phiếu đã ghi trước khi ghép. Chỉ xác nhận tạo phiếu mới khi sao kê cho thấy hai giao dịch riêng biệt.
 
 #### Chuẩn bị CSV
 
@@ -164,8 +164,9 @@ Chỉ Ban quản trị có thể vào **Cảnh báo khẩn cấp** để gửi �
 ## In, xuất và xem số liệu
 
 - Trong **Bảng kê phải thu**, mở nút **••• → In thông báo** ở dòng cần in để lấy bảng kê của một căn hộ. Để in toàn bộ, chọn kỳ, bấm **In thông báo cả kỳ** rồi dùng Ctrl+P để lưu PDF. Nút **Xuất CSV** tải tất cả các dòng khớp với bộ lọc theo thứ tự đang chọn.
-- Trong **Lịch sử thu**, đánh dấu từ 1 đến 128 phiếu rồi chọn **Tải biên lai đã chọn (PDF)**.
-- Trên web, cư dân mở **Phí & công nợ → Chuyển khoản**, chọn khoản còn nợ rồi bấm **Xem hướng dẫn chuyển khoản**. Mỗi khoản có một mã `BM` riêng. Mã mẫu có cảnh báo **DEMO: Không chuyển tiền thật**. Giao dịch gộp nhiều mã cần kế toán đối chiếu thủ công.
+- Trên web, **Lịch sử thu** hiển thị 25 phiếu mỗi trang. Chọn từ 1 đến 128 phiếu trên các trang cùng bộ lọc rồi bấm **Tải biên lai đã chọn (PDF)**. Để in bảng tổng hợp, bấm **In theo bộ lọc**. Nút này và **Tải CSV** lấy tối đa 10.000 dòng khớp bộ lọc, kể cả các trang khác. Nếu vượt giới hạn, thu hẹp bộ lọc.
+- Trong **Công nợ**, dùng **Xuất dư theo căn** trên desktop hoặc **Xuất dư nộp trước theo căn (CSV)** trên web. Tệp liệt kê mỗi căn có số dư một lần, theo căn và khoảng tầng, không phụ thuộc kỳ thu.
+- Trên web, cư dân mở **Phí & công nợ → Chuyển khoản**, chọn khoản còn nợ thuộc kỳ đang mở rồi bấm **Xem hướng dẫn chuyển khoản**. Mỗi khoản có một mã `BM` riêng. Mã mẫu có cảnh báo **DEMO: Không chuyển tiền thật**. Giao dịch gộp nhiều mã cần kế toán đối chiếu thủ công.
 - Kế toán mở **Sổ chi phí → Lịch sử sửa** để xem nội dung trước và sau mỗi lần sửa, người sửa và thời điểm. Lịch sử bắt đầu từ khi nâng cấp.
 - Để tra cứu tháng cũ trong JavaFX, nhập tháng theo dạng `2026-10` rồi chọn **Xem báo cáo**. Trang **Công nợ theo căn** trong Excel tháng ghi số phải thu, đã thu hồi và còn nợ của kỳ theo mã căn.
 - Trong **Báo cáo thu-chi**, chọn tháng rồi bấm **Xuất Excel tháng** để lưu `.xlsx` hoặc **Xuất PDF tháng** để lưu `.pdf`. Mục **Xuất PDF năm** lấy cả 12 tháng của năm đang chọn. Nếu máy đã cấu hình chứng thư ký báo cáo, mở mục chữ ký trong trình đọc PDF để kiểm tra chứng thư và tính toàn vẹn. Khi chưa cấu hình, PDF ghi rõ trạng thái chưa ký.

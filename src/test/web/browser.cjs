@@ -53,8 +53,6 @@ async function checkPagination(browser) {
     } finally { await page.close(); }
 }
 
-
-
 async function assertTargets(page, minimumWidth, minimumHeight, label) {
     const small = await page.evaluate(([width, height]) => [...document.querySelectorAll(
         'main .panel-heading a, main td a, main td summary, main details > summary')].flatMap(element => {
@@ -65,6 +63,45 @@ async function assertTargets(page, minimumWidth, minimumHeight, label) {
         return [`${element.textContent.trim().slice(0, 30)} ${Math.round(rect.width)}x${Math.round(rect.height)}`];
     }), [minimumWidth, minimumHeight]);
     assert.deepEqual(small, [], label);
+}
+
+async function checkTargetSize(context, role) {
+    const axe = path.join(root, '.tools/axe-qa/node_modules/axe-core/axe.min.js');
+    if (!fs.existsSync(axe)) return;
+    const routes = {
+        resident: ['/dashboard', '/requests?new=1', '/transfers?chargeId=1', '/profile'],
+        accountant: ['/dashboard', '/collection', '/billing', '/reports', '/payments?q=PT-1'],
+        admin: ['/dashboard', '/residents', '/apartments', '/accounts']
+    };
+    const tab = await context.newPage();
+    const touch = await context.newCDPSession(tab);
+    try {
+        for (const route of routes[role]) {
+            assert.equal((await tab.goto(origin + route)).status(), 200, route);
+            await tab.evaluate(fs.readFileSync(axe, 'utf8'));
+            if (route.startsWith('/payments')) assert.ok(await tab.locator('.receipt-select').count());
+            for (const width of [1366, 390]) {
+                await tab.setViewportSize({ width, height: 844 });
+                const failures = await tab.evaluate(async () => {
+                    await document.fonts.ready;
+                    const result = await window.axe.run(document, { runOnly: ['target-size'] });
+                    return result.violations.flatMap(v => v.nodes.map(n => n.target));
+                });
+                assert.deepEqual(failures, [], `${role} ${route} ${width}px`);
+                if (width === 390 && (route === '/residents' || route.startsWith('/payments'))) {
+                    const toggle = tab.locator('td summary:visible').first();
+                    await toggle.scrollIntoViewIfNeeded();
+                    const box = await toggle.boundingBox();
+                    const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+                    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+                    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+                    await tab.locator('td details[open]').first().waitFor({ timeout: 3000 });
+                    assert.ok(await toggle.evaluate(el => el.parentElement.open));
+                }
+            }
+        }
+        console.log(role, routes[role].length * 2, 'axe target-size checks passed');
+    } finally { await tab.close(); }
 }
 
 async function checkReceiptSelection(browser) {
@@ -89,7 +126,7 @@ async function checkReceiptSelection(browser) {
             return event.defaultPrevented;
         }), true, 'empty receipt selection blocked');
         await page.locator('[name=receipt_1]').check();
-        assert.deepEqual(await page.evaluate(() => JSON.parse(sessionStorage.getItem('bluemoon-receipt-selection'))), ['1']);
+        assert.deepEqual(await page.evaluate(() => JSON.parse(sessionStorage.getItem('bluemoon-receipt-selection')).ids), ['1']);
         await page.goto(local + '/p2');
         assert.equal(await page.locator('[name=receipt_26]').isChecked(), false);
         assert.equal(await page.locator('input[data-receipt-hidden]').getAttribute('name'), 'receipt_1');
@@ -97,8 +134,14 @@ async function checkReceiptSelection(browser) {
         assert.deepEqual(Object.fromEntries(await page.locator('#receipts')
             .evaluate(form => [...new FormData(form).entries()])), { receipt_1: 'on', receipt_26: 'on' });
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        await page.goto(local + '/p2?q=other');
+        assert.deepEqual(await page.locator('#receipts').evaluate(form => [...new FormData(form)]), []);
+        await page.goto(local + '/p1');
+        await page.locator('[name=receipt_1]').check();
+        await page.goto(local + '/p2');
+        await page.locator('[name=receipt_26]').check();
         await page.locator('[name=receipt_26]').uncheck();
-        assert.deepEqual(await page.evaluate(() => JSON.parse(sessionStorage.getItem('bluemoon-receipt-selection'))), ['1']);
+        assert.deepEqual(await page.evaluate(() => JSON.parse(sessionStorage.getItem('bluemoon-receipt-selection')).ids), ['1']);
     } finally {
         await page.close();
         server.closeAllConnections();
@@ -237,6 +280,7 @@ async function check(browser, channel, i) {
     assert.equal(login.status(), 303);
     await page.waitForURL(origin + '/dashboard');
     assert.ok((await context.cookies()).some(c => c.name === 'BlueMoonWeb' && c.secure && c.httpOnly && c.sameSite === 'Strict'));
+    if (channel === 'chrome') await checkTargetSize(context, role);
     const routes = await page.locator('#menu a').evaluateAll(links => links.map(a => a.pathname));
     assert.equal(routes.length, [20, 20, 11][i]);
     assert.equal(routes.includes('/charges'), role !== 'resident');
@@ -540,6 +584,17 @@ async function check(browser, channel, i) {
             await page.setViewportSize({ width: 390, height: 800 });
             await assertTargets(page, 24, 40, `${channel} ${role} ${route} mobile targets`);
             assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), route);
+            if (route === '/payments' && role === 'accountant') {
+                const row = page.locator('table[aria-label="Lịch sử phiếu thu"] tbody tr').first();
+                assert.equal(await row.locator('td:visible').count(), 6);
+                const toggle = row.locator('summary');
+                await toggle.focus();
+                await page.keyboard.press('Shift+Tab');
+                await page.keyboard.press('Tab');
+                assert.ok(await toggle.evaluate(el => el === document.activeElement && getComputedStyle(el).outlineWidth === '2px'));
+                await page.keyboard.press('Enter');
+                assert.ok(await row.locator('details[open]').isVisible());
+            }
             await page.setViewportSize({ width: 1080, height: 700 });
         }
         if (['/dashboard', '/community', '/late-fees', '/reports', '/charges', '/collection', '/bank'].includes(route)) {

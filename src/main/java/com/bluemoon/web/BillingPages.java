@@ -236,7 +236,7 @@ public final class BillingPages {
         }
         String filters = "<form method=\"get\" class=\"charge-filter\" action=\"" + path + "\">"
                 + select("periodId", "Kỳ thu", periodId, optionMap(periods, BillingPeriod::id, BillingPeriod::label), false, "Tất cả các kỳ")
-                + "<input type=\"search\" name=\"q\" aria-label=\"Căn hộ, chủ hộ, khoản thu hoặc mã BM\" placeholder=\"Tìm khoản thu\" value=\"" + text(v.get("q")) + "\">"
+                + "<input type=\"search\" name=\"q\" aria-label=\"Căn hộ, người liên hệ, khoản thu hoặc mã BM\" placeholder=\"Tìm khoản thu\" value=\"" + text(v.get("q")) + "\">"
                 + (order.field().isEmpty() ? "" : hidden("sort", order.field()) + hidden("desc", order.descending() ? "on" : "off"))
                 + "<button type=\"submit\" class=\"primary\">Tìm kiếm</button>"
                 + (collecting ? "" : "<button type=\"submit\" name=\"format\" value=\"csv\">Xuất CSV</button>") + "</form>";
@@ -480,8 +480,8 @@ public final class BillingPages {
     }
 
     private String utilities(WebApp.View v) throws SQLException, IOException {
-        List<UtilityBill> bills = utilities.list(v.user());
         if ("csv".equals(v.get("format"))) {
+            List<UtilityBill> bills = utilities.list(v.user());
             v.download("hoa-don-tien-ich.csv", "text/csv; charset=utf-8", CsvExporter.bytes(
                     List.of("Kỳ", "Căn hộ", "Dịch vụ", "Nhà cung cấp", "Số tiền", "Mã đối chiếu", "Trạng thái"),
                     bills.stream().map(b -> csvRow(YearMonth.of(b.year(), b.month()), b.apartmentCode(),
@@ -490,8 +490,9 @@ public final class BillingPages {
             return "";
         }
         Long billId = v.optionalId("billId");
-        UtilityBill current = billId == null ? null : bills.stream().filter(b -> b.id() == billId && !b.issued())
-                .findFirst().orElseThrow(() -> new IllegalArgumentException("Không tìm thấy hóa đơn chưa phát hành."));
+        int page = pageIndex(v, "page");
+        var result = utilities.page(v.user(), page, PAGE_SIZE);
+        UtilityBill current = billId == null ? null : utilities.editable(v.user(), billId);
         String identity = current == null
                 ? input("period", "Tháng hóa đơn", "month", YearMonth.now(VIETNAM), true)
                     + select("apartmentId", "Căn hộ", null, apartmentOptions(v.user()), true)
@@ -511,11 +512,12 @@ public final class BillingPages {
         } else {
             form = details("Nhập hóa đơn tiện ích", form);
         }
-        return form + section("Hóa đơn điện, nước, Internet", link("/utilities?format=csv", "Tải CSV") + table("Hóa đơn tiện ích",
+        return form + section("Hóa đơn điện, nước, Internet", link("/utilities?format=csv", "Tải CSV")
+                + pager(v, "/utilities", "page", page, result.total()) + WebHtml.fixedTable("Hóa đơn tiện ích",
                 List.of("Tháng", "Căn hộ", "Loại", "Nhà cung cấp", "Mã đối chiếu", "Số tiền", "Trạng thái", "Thao tác"),
-                bills.stream().map(bill -> {
+                result.rows().stream().map(bill -> {
                     String action = bill.issued() ? ""
-                            : link("/utilities?billId=" + bill.id(), "Sửa") + details("Xóa",
+                            : link("/utilities?billId=" + bill.id() + "&page=" + (page + 1), "Sửa") + details("Xóa",
                             v.form("/utilities/delete", "Xác nhận xóa hóa đơn", hidden("billId", bill.id())));
                     return List.of(text("%02d/%d".formatted(bill.month(), bill.year())), text(bill.apartmentCode()),
                             text(UTILITY_TYPES.get(bill.type())), text(bill.provider()), text(bill.reference()),
@@ -611,7 +613,15 @@ public final class BillingPages {
             return "";
         }
         int page = pageIndex(v, "page");
-        var paymentPage = collection.paymentPage(v.user(), v.get("q"), todayOnly, page, PAGE_SIZE);
+        if ("print".equals(v.get("format"))) {
+            var rows = collection.exportPayments(v.user(), v.get("q"), todayOnly);
+            return section("Lịch sử phiếu thu", "<p data-print-history>" + rows.size() + " phiếu thu</p>"
+                    + WebHtml.fixedTable("Danh sách in phiếu thu", List.of("Phiếu", "Ngày", "Căn hộ", "Khoản thu",
+                            "Kỳ", "Số tiền thu", "Hình thức", "Mã giao dịch"), rows.stream().map(p -> List.of(
+                            "PT-" + p.id(), text(p.paidAt().toLocalDate()), text(p.apartmentCode()), text(p.feeName()),
+                            text(p.period()), money(p.amount()), text(METHODS.get(p.method())), text(p.reference()))).toList()));
+        }
+        var paymentPage = collection.paymentPage(v.user(), v.get("q"), todayOnly, page, PAGE_SIZE, List.of());
         List<PaymentRecord> payments = paymentPage.rows();
         Long chargeId = v.optionalId("chargeId");
         String chargeSection = "";
@@ -634,7 +644,7 @@ public final class BillingPages {
         String history = filter("/payments", input("q", "Tìm giao dịch", "search", v.get("q"), false)
                 + WebHtml.check("today", "Chỉ phiếu thu hôm nay", todayOnly), true)
                 + pager(v, "/payments", "page", page, paymentPage.total(), "q", "today")
-                + (paymentPage.total() == 0 ? "" : "<form id=\"receipts\" method=\"get\" action=\"/payments/receipts\" data-receipt-selection>"
+                + (paymentPage.total() == 0 ? "" : "<form id=\"receipts\" method=\"get\" action=\"/payments/receipts\" data-receipt-selection=\"" + v.user().id() + "\">"
                     + "<button type=\"submit\" class=\"secondary\">Tải biên lai đã chọn (PDF)</button>Chọn từ 1 đến 128 phiếu thu để tải và in.</form>")
                 + WebHtml.fixedTable("Lịch sử phiếu thu", tableHeaders, payments.stream().map(p -> {
                     String receipt = "/payments/receipt?paymentId=" + p.id();
@@ -694,9 +704,7 @@ public final class BillingPages {
         if (fields.isEmpty() || fields.stream().anyMatch(key -> !key.matches("receipt_[1-9][0-9]{0,18}") || !v.checked(key))) {
             throw new IllegalArgumentException("Chọn phiếu thu hợp lệ.");
         }
-        var selected = collection.payments(v.user(), "").stream()
-                .filter(payment -> fields.contains("receipt_" + payment.id())).toList();
-        if (selected.size() != fields.size()) throw new SecurityException();
+        var selected = collection.receipts(v.user(), fields.stream().map(key -> Long.valueOf(key.substring(8))).toList());
         v.download("bien-lai.pdf", "application/pdf", ReceiptExporter.pdf(selected));
         return "";
     }
@@ -943,6 +951,7 @@ public final class BillingPages {
     private static String filter(String path, String fields, boolean export) {
         return "<form method=\"get\" action=\"" + text(path) + "\">" + fields + "<button type=\"submit\">Lọc</button>"
                 + (export ? "<button type=\"submit\" class=\"secondary\" name=\"format\" value=\"csv\">Tải CSV</button>" : "")
+                + ("/payments".equals(path) ? "<button type=\"submit\" class=\"secondary\" name=\"format\" value=\"print\">In theo bộ lọc</button>" : "")
                 + "</form>";
     }
 
